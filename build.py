@@ -600,6 +600,8 @@ def svg_inline(name, cls="fig"):
             c = "d"
         else:
             c = "f"
+        if c != "t" and "#B20726" in attrs.upper():
+            c += " hot"
         return '<%s class="%s" style="--k:@@%d@@"%s' % (el, c, k[0], attrs)
 
     svg = re.sub(r"<(line|path|polyline|polygon|circle|rect|ellipse|text)(\s[^>]*)", tag, svg)
