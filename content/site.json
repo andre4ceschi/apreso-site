@@ -528,10 +528,16 @@
     }
   },
   "captions": {
-    "human-factor-analysis": "Dalla persona al modello: un segnale raccolto sul lavoratore, analizzato da una rete neurale e restituito come feedback.",
-    "organizational-policies-studies": "Modello di equazioni strutturali: quattro costrutti latenti, i loro indicatori e gli effetti stimati.",
-    "research-on-hr-functions": "Curve di crescita individuali su cinque rilevazioni, con la traiettoria media e la sua banda di confidenza.",
-    "tools": "Curve caratteristiche degli item e matrice delle saturazioni fattoriali di uno strumento di misura.",
-    "public-engagement": "Diffusione in una rete: dal nodo centrale ai contatti, con la curva di adozione e la distribuzione dei legami."
-  }
+    "human-factor-analysis": "(a) Forma d'onda e spettrogramma di un frammento di voce; (b) rete neurale che stima il rischio; (c) curve ROC di due modelli.",
+    "organizational-policies-studies": "(a) Modello di equazioni strutturali con indici di adattamento; (b) forest plot degli effetti di otto interventi e stima complessiva.",
+    "research-on-hr-functions": "(a) Curve di crescita individuali su cinque rilevazioni con la traiettoria media; (b) distribuzione dei punteggi e soglia; (c) relazione tra potenziale e prestazione.",
+    "tools": "(a) Curve caratteristiche degli item; (b) matrice delle saturazioni fattoriali; (c) scree plot con analisi parallela.",
+    "public-engagement": "(a) Rete di diffusione dal Centro alle comunità professionali; (b) curva di adozione; (c) progetti di ricerca e innovazione per anno di avvio, dati del Centro."
+  },
+  "hero": "rete",
+  "preview_variants": [
+    "rete",
+    "tavola",
+    "indice"
+  ]
 }
