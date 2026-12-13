@@ -534,6 +534,39 @@
     "tools": "(a) Curve caratteristiche degli item; (b) matrice delle saturazioni fattoriali; (c) scree plot con analisi parallela.",
     "public-engagement": "(a) Rete di diffusione dal Centro alle comunità professionali; (b) curva di adozione; (c) progetti di ricerca e innovazione per anno di avvio, dati del Centro."
   },
-  "hero": "sequenza",
-  "preview_variants": []
+  "research_areas": [
+    "human-factor-analysis",
+    "organizational-policies-studies",
+    "research-on-hr-functions",
+    "tools"
+  ],
+  "pe_groups": [
+    [
+      "Progetti di ricerca e innovazione",
+      [
+        "1ca39ba1644b8073bc40c43498647d90",
+        "1cc39ba1644b80ba9517eb3e1d39c4be",
+        "1cc39ba1644b80dc9f26e2e78ca9363d"
+      ]
+    ],
+    [
+      "Ricerca applicata in collaborazione",
+      [
+        "1c039ba1644b8153b688f7d29a1b06c3"
+      ]
+    ],
+    [
+      "Formazione",
+      [
+        "1c039ba1644b81889515e6c35e6a37cc",
+        "1ca39ba1644b808dbfc2d5922fd64f38"
+      ]
+    ],
+    [
+      "Eventi, seminari e convegni",
+      [
+        "21c39ba1644b807696a8e2d1b2e99d9a"
+      ]
+    ]
+  ]
 }
