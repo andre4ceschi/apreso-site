@@ -66,6 +66,12 @@
     setTimeout(function () { draw(svg); }, 120);
   });
 
+  /* home: figure dell'apertura (varianti tavola e indice) */
+  document.querySelectorAll(".hero-plate .fig, .plates .fig").forEach(function (svg, i) {
+    prepare(svg);
+    setTimeout(function () { draw(svg); }, 200 + i * 260);
+  });
+
   /* home: le aree scorrono, la figura a sinistra cambia e si ridisegna */
   var stage = document.querySelectorAll(".stage-fig");
   var steps = document.querySelectorAll(".step");
