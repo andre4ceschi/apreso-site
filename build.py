@@ -628,11 +628,23 @@ def map_data(here, focus=None):
     for g, a in enumerate(order):
         idx[a] = len(nodes)
         nodes.append({"l": SHORT.get(a, BY_SLUG[a]["title"]), "k": "a", "g": g, "h": rel(here, a)})
+    d2t = dominio_theme()
+    weight = {}
+    for r in load_db("articoli"):
+        if r[2] and r[2].count(",") >= 1 and r[0] in d2t:
+            weight[d2t[r[0]]["slug"]] = weight.get(d2t[r[0]]["slug"], 0) + 1
     for g, a in enumerate(order):
         for c in area_children(a):
             idx[c["slug"]] = len(nodes)
-            nodes.append({"l": map_label(c), "k": "p" if a == PE else "t", "g": g, "h": rel(here, c["slug"])})
+            nodes.append({"l": map_label(c), "k": "p" if a == PE else "t", "g": g, "w": weight.get(c["slug"], 0), "h": rel(here, c["slug"])})
             links.append([idx[a], idx[c["slug"]], 0])
+        if a == "tools":
+            tipi = {}
+            for row in load_db("strumenti"):
+                tipi[row[2]] = tipi.get(row[2], 0) + 1
+            for tipo, n in sorted(tipi.items(), key=lambda x: -x[1]):
+                nodes.append({"l": tipo, "k": "s", "g": g, "w": n, "h": rel(here, a)})
+                links.append([idx[a], len(nodes) - 1, 0])
     if "tools" in idx:
         for a in RESEARCH:
             if a != "tools":
@@ -898,7 +910,7 @@ def hero_html(here):
             'che le nuove tecnologie introducono nei contesti professionali.</p>'
             '</div>'
             '<figure class="hero-map netmap"><canvas aria-hidden="true"></canvas>'
-            '<figcaption>Aree, temi di ricerca e attività del Centro. Le linee tra temi di aree diverse indicano coautori in comune nelle pubblicazioni.</figcaption>'
+            '<figcaption>Ogni anello è un\'area del Centro; i cerchi sono temi di ricerca, attività e tipi di strumenti, più grandi dove i lavori sono più numerosi. Le linee uniscono temi di aree diverse con coautori in comune.</figcaption>'
             '<script type="application/json">%s</script></figure>'
             '</section>' % map_data(here))
 
