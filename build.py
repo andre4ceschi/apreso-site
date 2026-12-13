@@ -559,6 +559,7 @@ def svg_inline(name, cls="fig"):
 
 AREA_FIG = {slug: svg for svg, label, slug in SITE["slides"]}
 CAPTIONS = SITE.get("captions", {})
+SHORT = {label_slug: label for label, label_slug in SITE["nav"]}
 HOME_ORDER = ["human-factor-analysis", "organizational-policies-studies", "research-on-hr-functions", "tools", "public-engagement"]
 
 
@@ -651,6 +652,21 @@ def render_home(page, here="", variant=None):
                             esc(lead_text(pg)), esc(area_fact(slug)),
                             ('<ul class="step-themes">%s</ul>' % themes) if themes else "", rel(here, slug)))
 
+    if variant == "sequenza":
+        rows = []
+        for i, slug in enumerate(HOME_ORDER):
+            pg = BY_SLUG[slug]
+            themes = "".join('<li><a href="%s">%s</a></li>' % (rel(here, c["slug"]), esc(c["title"])) for c in area_children(slug))
+            rows.append('<article class="area-row"><div class="ar-head"><h3><a href="%s">%s</a></h3><p class="step-fact">%s</p></div>'
+                        '<div class="ar-body"><p>%s</p>%s<a class="more" href="%s">Entra nell\'area</a></div></article>'
+                        % (rel(here, slug), esc(pg["title"]), esc(area_fact(slug)), esc(lead_text(pg)),
+                           ('<ul class="step-themes">%s</ul>' % themes) if themes else "", rel(here, slug)))
+        areas_html = '<section class="areas wrap" id="aree"><h2 class="sec-title">Aree di ricerca e attività</h2><div class="area-list">%s</div></section>' % "".join(rows)
+    else:
+        areas_html = ('<section class="areas wrap" id="aree"><h2 class="sec-title">Aree di ricerca e attività</h2>'
+                      '<div class="scrolly"><div class="stage" aria-hidden="true">%s</div><div class="steps">%s</div></div></section>'
+                      % ("".join(figs), "".join(steps)))
+
     # domande delle organizzazioni
     questions = [r[3] for r in sorted(load_db("servizi"), key=lambda r: (r[1], r[0]))]
     ra = BY_ID["1c039ba1644b8153b688f7d29a1b06c3"]
@@ -672,9 +688,7 @@ def render_home(page, here="", variant=None):
     body = [
         hero_html(variant, here, ra),
         '<section class="about wrap"><p class="about-text">%s</p></section>' % inline(intro[1], here),
-        '<section class="areas wrap" id="aree"><h2 class="sec-title">Aree di ricerca e attività</h2>'
-        '<div class="scrolly"><div class="stage" aria-hidden="true">%s</div><div class="steps">%s</div></div></section>'
-        % ("".join(figs), "".join(steps)),
+        areas_html,
         '<section class="questions"><div class="wrap q-wrap">'
         '<p class="q-kicker">Le domande da cui partono le collaborazioni con aziende, enti pubblici e terzo settore</p>'
         '<ul class="q-list" aria-live="polite">%s</ul>'
@@ -693,12 +707,23 @@ def render_home(page, here="", variant=None):
 
 
 def hero_html(variant, here, ra):
-    kicker = '<p class="hero-kicker">Centro di Ricerca e Innovazione, Dipartimento di Scienze Umane, Università degli Studi di Verona</p>'
-    title = '<h1>Misurare con precisione per innovare in modo responsabile</h1>'
-    lead = ('<p class="hero-lead">APRESO studia il lavoro, le organizzazioni e le trasformazioni che le nuove tecnologie '
-            'portano nei contesti professionali, con un approccio scientist-practitioner fondato sul metodo.</p>')
+    kicker = '<p class="hero-kicker">Università degli Studi di Verona, Dipartimento di Scienze Umane</p>'
+    title = '<h1><span class="h1-name">Centro di Ricerca APRESO</span><span class="h1-sub">Applied Research in Society and Organizations</span></h1>'
+    lead = ('<p class="hero-lead">Centro di Ricerca e Innovazione dedicato al lavoro, alle organizzazioni e alle trasformazioni '
+            'che le nuove tecnologie introducono nei contesti professionali.</p>')
     links = '<p class="hero-links"><a href="#aree">Le aree di ricerca</a><a href="%s">Lavorare con il Centro</a></p>' % rel(here, ra["slug"])
     text = '<div class="hero-text">%s%s%s%s</div>' % (kicker, title, lead, links)
+    if variant == "sequenza":
+        figs, nav = [], []
+        for i, sl in enumerate(HOME_ORDER):
+            pg = BY_SLUG[sl]
+            figs.append('<figure class="show-fig%s" data-i="%d">%s<figcaption><a href="%s">%s</a><span>%s</span></figcaption></figure>'
+                        % (" on" if i == 0 else "", i, svg_inline(AREA_FIG[sl]), rel(here, sl), esc(pg["title"]), esc(CAPTIONS.get(sl, ""))))
+            nav.append('<li><button type="button" data-i="%d"%s>%s</button></li>'
+                       % (i, ' aria-current="true"' if i == 0 else "", esc(SHORT.get(sl, pg["title"]))))
+        viz = ('<div class="hero-show" aria-label="Tavole delle aree di ricerca"><div class="show-stage">%s</div>'
+               '<ol class="show-nav">%s</ol></div>' % ("".join(figs), "".join(nav)))
+        return '<section class="hero hero-sequenza">%s%s</section>' % (text, viz)
     if variant == "tavola":
         slug = "research-on-hr-functions"
         viz = ('<figure class="hero-plate">%s<figcaption>Figura. %s</figcaption></figure>'
