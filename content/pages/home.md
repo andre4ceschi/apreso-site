@@ -1,32 +1,31 @@
-APRESO (Applied Research in Society and Organizations) è un Centro di Ricerca e Innovazione dell'Università degli Studi di Verona dedicato al lavoro, alle organizzazioni e alle trasformazioni che le nuove tecnologie introducono nei contesti professionali. Con un approccio scientist-practitioner, il Centro fonda la propria attività su un solido nucleo metodologico: progetta ricerche empiriche, sviluppa e valida strumenti di misurazione e sistemi di assessment, analizza i dati per rendere osservabili e interpretabili fenomeni psicologici e organizzativi complessi. Lo stesso rigore guida il secondo asse di indagine, centrato sul fattore umano nei sistemi socio-tecnici: l'interazione tra persone e macchine, la progettazione di interfacce e strumenti a misura di chi li usa, il contributo dell'intelligenza artificiale ai processi decisionali e la ripartizione di compiti e responsabilità tra agenti umani e artificiali. Misurare con precisione per innovare in modo responsabile: da questo principio nascono le attività di ricerca, consulenza scientifica, formazione e Terza Missione del Centro APRESO, sviluppate in dialogo con organizzazioni, istituzioni e comunità professionali.
+APRESO (Applied Research in Society and Organizations) è un Centro di Ricerca e Innovazione dell'Università degli Studi di Verona dedicato al lavoro, alle organizzazioni e alle trasformazioni che le nuove tecnologie introducono nei contesti professionali. Con un approccio scientist-practitioner, il Centro fonda la propria attività su un solido nucleo metodologico: progetta ricerche empiriche, sviluppa e valida strumenti di misurazione e sistemi di assessment, analizza i dati per rendere osservabili e interpretabili fenomeni psicologici e organizzativi complessi. Lo stesso rigore guida il secondo asse di indagine, centrato sul fattore umano nei sistemi socio-tecnici: l'interazione tra persone e macchine, la progettazione di interfacce e strumenti a misura di chi li usa, il contributo dell'intelligenza artificiale ai processi decisionali e la ripartizione di compiti e responsabilità tra agenti umani e artificiali. Da questa impostazione nascono le attività di ricerca, formazione e Terza Missione del Centro APRESO, sviluppate in dialogo con organizzazioni, istituzioni e comunità professionali.
 
 # <b>Composizione del Centro</b>
 
 ### Direzione scientifica
 
 <columns>
-<column ratio="50">
+<column ratio="33.33">
+[<b>Riccardo Sartori</b>](https://www.univr.it/it/contatti/riccardo.sartori)
+
+Full Professor of Work and Organizational Psychology
+</column>
+<column ratio="33.33">
 [<b>Andrea Ceschi</b>](https://www.univr.it/it/contatti/andrea.ceschi)
 
 Associate Professor and Scientific Director of the Work and Organizational Psychology (WOP) APRESO division
 </column>
-<column ratio="50">
+<column ratio="33.33">
 [<b>Michele Scandola</b>](https://www.univr.it/it/contatti/michele.scandola)
 
 Associate Professor and Scientific Director of the Cognitive Psychology APRESO division
 </column>
 </columns>
 
-### Membri
+### Membri dell'Università degli Studi di Verona
 
 <columns>
 <column ratio="33.33">
-[<b>Riccardo Sartori</b>](https://www.univr.it/it/contatti/riccardo.sartori)
-
-Full Professor of Work and Organizational Psychology
-
-<p />
-
 [<b>Laura Calafà</b>](https://www.univr.it/it/contatti/laura.calafa)
 
 Full Professor of Labour Law
@@ -58,6 +57,26 @@ Full Professor of Information Processing Systems
 [<b>Elena Trifiletti</b>](https://www.univr.it/it/contatti/elena.trifiletti)
 
 Associate Professor of Social Psychology
+</column>
+</columns>
+
+### Membri internazionali
+
+<columns>
+<column ratio="33.33">
+[<b>Stephan Dickert</b>](https://www.hnu.de/stephan-dickert)
+
+Professor of Business Psychology, Neu-Ulm University of Applied Sciences
+</column>
+<column ratio="33.33">
+[<b>Oscar Oviedo-Trespalacios</b>](https://www.tudelft.nl/staff/o.oviedotrespalacios/)
+
+Faculty of Technology, Policy and Management, Delft University of Technology
+</column>
+<column ratio="33.33">
+[<b>Joshua Weller</b>](https://business.leeds.ac.uk/faculty/staff/1177/dr-joshua-weller)
+
+Associate Professor in Behavioural Decision Making, University of Leeds
 </column>
 </columns>
 
