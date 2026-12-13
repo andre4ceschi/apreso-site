@@ -388,7 +388,7 @@ def render_strumenti(cfg, here):
            % "".join('<option>%s</option>' % esc(t) for t in tipi),
            '<label><span>Ambito</span><select id="f-ambito"><option value="">Tutti</option>%s</select></label>'
            % "".join('<option>%s</option>' % esc(a) for a in ambiti),
-           '<p class="note" id="f-count">%d strumenti</p></div>' % len(rows),
+           '<p class="note empty" id="f-count" hidden>Nessuno strumento corrisponde ai filtri.</p></div>',
            '<ul class="toollist">']
     for name, fields, tipo, apa, link in rows:
         tags = "".join('<span class="tag">%s</span>' % esc(f) for f in fields)
@@ -405,7 +405,7 @@ def render_strumenti(cfg, here):
 TOOLS_JS = """<script>
 (function(){var q=document.getElementById('f-q'),t=document.getElementById('f-tipo'),a=document.getElementById('f-ambito'),c=document.getElementById('f-count');
 var items=[].slice.call(document.querySelectorAll('.toollist > li'));
-function run(){var s=q.value.trim().toLowerCase(),n=0;items.forEach(function(li){var ok=(!s||li.textContent.toLowerCase().indexOf(s)>-1)&&(!t.value||li.dataset.tipo===t.value)&&(!a.value||li.dataset.ambito.split('|').indexOf(a.value)>-1);li.hidden=!ok;if(ok)n++;});c.textContent=n+(n===1?' strumento':' strumenti');}
+function run(){var s=q.value.trim().toLowerCase(),n=0;items.forEach(function(li){var ok=(!s||li.textContent.toLowerCase().indexOf(s)>-1)&&(!t.value||li.dataset.tipo===t.value)&&(!a.value||li.dataset.ambito.split('|').indexOf(a.value)>-1);li.hidden=!ok;if(ok)n++;});c.hidden=n>0;}
 [q,t,a].forEach(function(e){e.addEventListener('input',run);});})();
 </script>"""
 
@@ -435,99 +435,114 @@ def render_db(db_id, here):
     return RENDERERS[cfg["kind"]](cfg, here)
 
 
-# ---------------------------------------------------------------- pagine
 
-def render_index(pages, here, cls="themes"):
-    out = ['<ul class="%s">' % cls]
-    for pid, title in pages:
-        page = BY_ID.get(pid)
-        if not page:
+
+# ---------------------------------------------------------------- struttura del sito
+
+RESEARCH = SITE["research_areas"]
+PE = "public-engagement"
+AREA_FIG = {slug: svg for svg, label, slug in SITE["slides"]}
+CAPTIONS = SITE.get("captions", {})
+SHORT = {label_slug: label for label, label_slug in SITE["nav"]}
+_CHILDREN = {}
+
+
+def area_children(slug):
+    if slug not in _CHILDREN:
+        _CHILDREN[slug] = [BY_ID[b[1]] for b in flatten(page_blocks(BY_SLUG[slug])) if b[0] == "page" and b[1] in BY_ID]
+    return _CHILDREN[slug]
+
+
+def pe_groups():
+    """Gruppi delle attività di Public Engagement: (etichetta, pagine, singola)."""
+    out = []
+    for label, ids in SITE["pe_groups"]:
+        pages = [BY_ID[i] for i in ids if i in BY_ID]
+        if len(pages) == 1:
+            out.append((pages[0]["title"], pages, True))
+        elif pages:
+            out.append((label, pages, False))
+    return out
+
+
+def pe_sequence():
+    return [p for _, pages, _ in pe_groups() for p in pages]
+
+
+def short_child(title, label):
+    if title.startswith(label + ":"):
+        rest = title[len(label) + 1:].strip()
+        return rest[:1].upper() + rest[1:]
+    return title
+
+
+def map_label(page):
+    t = page["title"]
+    if t.startswith("Progetti di ricerca e innovazione:"):
+        return "Progetti " + t.split(":", 1)[1].strip()
+    return t
+
+
+def section_of(slug):
+    top = slug.split("/")[0]
+    if top in RESEARCH:
+        return "ricerca"
+    if top == PE:
+        return PE
+    return top
+
+
+def sentences(text):
+    """Divide un paragrafo in frasi senza spezzare link o grassetti."""
+    parts = re.split(r"(?<=[.?!])\s+(?=[A-ZÀ-Ý\"«(])", text)
+    out, buf = [], ""
+    for p in parts:
+        buf = (buf + " " + p).strip() if buf else p
+        if buf.count("[") == buf.count("]") and buf.count("(") == buf.count(")") and buf.count("<b>") == buf.count("</b>"):
+            out.append(buf)
+            buf = ""
+    if buf:
+        out.append(buf)
+    return out
+
+
+def split_lead(blocks, target=170, limit=330):
+    """Prende dal primo paragrafo le frasi d'apertura per l'intestazione; il resto resta nel testo."""
+    for i, b in enumerate(blocks):
+        if b[0] != "p":
             continue
-        out.append('<li><a href="%s"><span class="th-title">%s</span><span class="th-text">%s</span></a></li>'
-                   % (attr(rel(here, page["slug"])), esc(page["title"]), esc(first_text(page))))
-    out.append("</ul>")
-    return "\n".join(out)
-
-
-def render_blocks(blocks, here, skip_buttons=True):
-    out, pending = [], []
-
-    def flush():
-        if pending:
-            pg = BY_SLUG.get(here, {})
-            if pg.get("kind") == "area":
-                out.append('<h2 class="index-title">%s</h2>' % ("Le attività" if here == "public-engagement" else "Temi di ricerca"))
-            out.append(render_index(list(pending), here))
-            pending.clear()
-
-    for b in blocks:
-        kind = b[0]
-        if kind == "page":
-            pending.append((b[1], b[2]))
-            continue
-        flush()
-        if kind == "p":
-            out.append("<p>%s</p>" % inline(b[1], here))
-        elif kind == "h2":
-            out.append("<h2>%s</h2>" % inline(b[1].replace("<b>", "").replace("</b>", ""), here))
-        elif kind == "h3":
-            out.append("<h3>%s</h3>" % inline(b[1].replace("<b>", "").replace("</b>", ""), here))
-        elif kind == "ul":
-            out.append("<ul>%s</ul>" % "".join("<li>%s</li>" % inline(x, here) for x in b[1]))
-        elif kind == "columns":
-            cols = [render_blocks(c, here) for c in b[1]]
-            cols = [c for c in cols if c.strip()]
-            if len(cols) == 1:
-                out.append('<div class="lead">%s</div>' % cols[0])
-            elif cols:
-                out.append('<div class="cols cols-%d">%s</div>' % (len(cols), "".join('<div class="col">%s</div>' % c for c in cols)))
-        elif kind == "db":
-            out.append(render_db(b[1], here))
-        elif kind == "button":
-            if b[1] in BUTTONS:
-                label, pid = BUTTONS[b[1]]
-                page = BY_ID.get(pid)
-                if page:
-                    out.append('<p><a class="button" href="%s">%s</a></p>' % (attr(rel(here, page["slug"])), esc(label)))
-        elif kind == "embed":
-            out.append(render_embed(b[1]))
-    flush()
-    return "\n".join(out)
-
-
-def render_embed(src):
-    m = re.match(r"https://tally\.so/r/(\w+)", src)
-    if m:
-        return ('<iframe class="tally" src="https://tally.so/embed/%s?alignLeft=1&amp;hideTitle=1&amp;dynamicHeight=1" '
-                'loading="lazy" title="Iscrizione alla newsletter" width="100%%" height="320"></iframe>' % m.group(1))
-    return '<p><a href="%s" rel="noopener" target="_blank">%s</a></p>' % (attr(src), esc(src))
-
-
-def breadcrumb(page):
-    here = page["slug"]
-    parts = ['<a href="%s">Home</a>' % rel(here, "")]
-    if page.get("parent"):
-        par = BY_SLUG[page["parent"]]
-        parts.append('<a href="%s">%s</a>' % (rel(here, par["slug"]), esc(par["title"])))
-    return '<nav class="crumbs" aria-label="Percorso">%s</nav>' % '<span class="sep" aria-hidden="true">/</span>'.join(parts)
-
-
-def siblings(page):
-    here = page["slug"]
-    par = BY_SLUG[page["parent"]]
-    pages = [b for b in flatten(page_blocks(par)) if b[0] == "page"]
-    items = []
-    for _, pid, title in pages:
-        p = BY_ID.get(pid)
-        if not p:
-            continue
-        if p["slug"] == here:
-            items.append('<li class="current"><span>%s</span></li>' % esc(p["title"]))
+        ss = sentences(b[1])
+        head = ss[0]
+        k = 1
+        while k < len(ss) and len(plain(head)) < target and len(plain(head + " " + ss[k])) <= limit:
+            head += " " + ss[k]
+            k += 1
+        rest = " ".join(ss[k:])
+        new = list(blocks)
+        if rest:
+            new[i] = ("p", rest)
         else:
-            items.append('<li><a href="%s">%s</a></li>' % (rel(here, p["slug"]), esc(p["title"])))
-    return ('<aside class="siblings"><p class="sib-head">Altri temi di <a href="%s">%s</a></p><ul>%s</ul></aside>'
-            % (rel(here, par["slug"]), esc(par["title"]), "".join(items)))
+            new.pop(i)
+        return head, new
+    return "", blocks
 
+
+def lead_text(page, sentences_n=2, limit=380, skip=0):
+    for b in flatten(page_blocks(page)):
+        if b[0] == "p":
+            ss = [plain(s) for s in sentences(b[1])][skip:]
+            if not ss:
+                return ""
+            out = ss[0]
+            for p in ss[1:sentences_n]:
+                if len(out) + len(p) + 1 > limit:
+                    break
+                out += " " + p
+            return out
+    return ""
+
+
+# ---------------------------------------------------------------- figure
 
 def svg_inline(name, cls="fig"):
     svg = open(os.path.join(ROOT, "assets", "slides", name), encoding="utf-8").read()
@@ -556,52 +571,233 @@ def svg_inline(name, cls="fig"):
     return svg.replace("<svg ", '<svg class="%s" aria-hidden="true" focusable="false" preserveAspectRatio="xMidYMid meet" ' % cls, 1)
 
 
-AREA_FIG = {slug: svg for svg, label, slug in SITE["slides"]}
-CAPTIONS = SITE.get("captions", {})
-SHORT = {label_slug: label for label, label_slug in SITE["nav"]}
-HOME_ORDER = ["human-factor-analysis", "organizational-policies-studies", "research-on-hr-functions", "tools", "public-engagement"]
+def plate(slug, cls="plate"):
+    return '<figure class="%s">%s<figcaption>%s</figcaption></figure>' % (cls, svg_inline(AREA_FIG[slug]), esc(CAPTIONS.get(slug, "")))
 
 
-def area_children(slug):
-    return [BY_ID[b[1]] for b in flatten(page_blocks(BY_SLUG[slug])) if b[0] == "page" and b[1] in BY_ID]
+# ---------------------------------------------------------------- mappa del Centro (rete in apertura)
+
+def authors(text):
+    head = re.split(r"\(\s*\d{4}", text)[0]
+    names = re.findall(r"([A-ZÀ-Ý][A-Za-zÀ-ÿ'\-]+(?: [A-ZÀ-Ý][a-zà-ÿ'\-]+)?),\s*(?:[A-Z]\.)", head)
+    if not names:
+        names = re.findall(r"([A-ZÀ-Ý][A-Za-zÀ-ÿ'\-]+) [A-Z]{1,3}\b", head)
+    return {n.split()[-1] for n in names}
 
 
-def area_domini(slug):
-    dom = set()
-    for child in area_children(slug):
-        for b in flatten(page_blocks(child)):
-            if b[0] == "db" and DBMAP.get(b[1], {}).get("kind") == "articoli":
-                dom.update(DBMAP[b[1]]["domini"])
-    return dom
+def dominio_theme():
+    out = {}
+    for a in RESEARCH:
+        for c in area_children(a):
+            for b in flatten(page_blocks(c)):
+                if b[0] == "db" and DBMAP.get(b[1], {}).get("kind") == "articoli":
+                    for d in DBMAP[b[1]]["domini"]:
+                        out[d] = c
+    return out
 
 
-def area_fact(slug):
-    if slug == "public-engagement":
-        n = sum(len(load_db(x)) for x in ("progetti-europei", "progetti-nazionali", "progetti-regionali"))
-        return "%d progetti di ricerca e innovazione europei, nazionali e regionali, %d moduli editoriali e %d eventi" % (
-            n, len(load_db("moduli")), len(load_db("eventi")))
-    if slug == "tools":
-        return "%d strumenti di misura e di intervento, con le indicazioni per citarli" % len(load_db("strumenti"))
-    rows = articoli_rows(area_domini(slug))
-    years = [r[1] for r in rows if r[1]]
-    return "%d contributi scientifici dal %d a oggi" % (len(rows), min(years))
+def coauthor_links(min_shared=4):
+    """Temi di aree diverse con coautori in comune (esclusi gli autori presenti in più di metà dei lavori)."""
+    rows = [r for r in load_db("articoli") if r[2] and r[2].count(",") >= 1]
+    d2t = dominio_theme()
+    per_theme, freq = {}, {}
+    for d, y, text, doi in rows:
+        t = d2t.get(d)
+        if not t:
+            continue
+        au = authors(text)
+        for a in au:
+            freq[a] = freq.get(a, 0) + 1
+        per_theme.setdefault(t["slug"], set()).update(au)
+    core = {a for a, n in freq.items() if n > len(rows) / 2}
+    slugs = sorted(per_theme)
+    links = []
+    for i in range(len(slugs)):
+        for j in range(i + 1, len(slugs)):
+            a, b = slugs[i], slugs[j]
+            if a.split("/")[0] == b.split("/")[0]:
+                continue
+            if len((per_theme[a] - core) & (per_theme[b] - core)) >= min_shared:
+                links.append((a, b))
+    return links
 
 
-def lead_text(page, sentences=2, limit=380):
-    for b in flatten(page_blocks(page)):
-        if b[0] == "p":
-            parts = re.split(r"(?<=[.?!])\s+", plain(b[1]))
-            out = parts[0]
-            for p in parts[1:sentences]:
-                if len(out) + len(p) + 1 > limit:
-                    break
-                out += " " + p
-            return out if len(out) <= limit + 120 else out[:limit].rsplit(" ", 1)[0] + "…"
+def map_data(here, focus=None):
+    nodes, links, idx = [], [], {}
+    order = RESEARCH + [PE]
+    for g, a in enumerate(order):
+        idx[a] = len(nodes)
+        nodes.append({"l": SHORT.get(a, BY_SLUG[a]["title"]), "k": "a", "g": g, "h": rel(here, a)})
+    for g, a in enumerate(order):
+        for c in area_children(a):
+            idx[c["slug"]] = len(nodes)
+            nodes.append({"l": map_label(c), "k": "p" if a == PE else "t", "g": g, "h": rel(here, c["slug"])})
+            links.append([idx[a], idx[c["slug"]], 0])
+    if "tools" in idx:
+        for a in RESEARCH:
+            if a != "tools":
+                links.append([idx["tools"], idx[a], 2])
+    for a, b in coauthor_links():
+        links.append([idx[a], idx[b], 1])
+    data = {"n": nodes, "e": links}
+    if focus in idx:
+        data["f"] = idx[focus]
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+
+
+# ---------------------------------------------------------------- indici e navigazione
+
+def render_index(pages, here, cls="themes"):
+    out = ['<ul class="%s">' % cls]
+    for pid, title in pages:
+        page = BY_ID.get(pid)
+        if not page:
+            continue
+        out.append('<li><a href="%s"><span class="th-title">%s</span><span class="th-text">%s</span></a></li>'
+                   % (attr(rel(here, page["slug"])), esc(page["title"]), esc(first_text(page))))
+    out.append("</ul>")
+    return "\n".join(out)
+
+
+def pe_index(here):
+    out = ['<div class="pe-index">']
+    for label, pages, single in pe_groups():
+        if single:
+            p = pages[0]
+            out.append('<div class="pe-group"><h3><a href="%s">%s</a></h3><p>%s</p></div>'
+                       % (rel(here, p["slug"]), esc(p["title"]), esc(first_text(p, 150))))
+        else:
+            items = "".join('<li><a href="%s">%s</a></li>' % (rel(here, p["slug"]), esc(short_child(p["title"], label))) for p in pages)
+            out.append('<div class="pe-group"><h3>%s</h3><ul>%s</ul></div>' % (esc(label), items))
+    out.append("</div>")
+    return "".join(out)
+
+
+def render_blocks(blocks, here, skip_buttons=True):
+    out, pending = [], []
+
+    def flush():
+        if pending:
+            pg = BY_SLUG.get(here, {})
+            if pg.get("kind") == "area" and here == PE:
+                out.append('<h2 class="index-title">Attività</h2>')
+                out.append(pe_index(here))
+            else:
+                if pg.get("kind") == "area":
+                    out.append('<h2 class="index-title">Temi di ricerca</h2>')
+                out.append(render_index(list(pending), here))
+            pending.clear()
+
+    for b in blocks:
+        kind = b[0]
+        if kind == "page":
+            pending.append((b[1], b[2]))
+            continue
+        flush()
+        if kind == "p":
+            out.append("<p>%s</p>" % inline(b[1], here))
+        elif kind == "h2":
+            out.append("<h2>%s</h2>" % inline(b[1].replace("<b>", "").replace("</b>", ""), here))
+        elif kind == "h3":
+            out.append("<h3>%s</h3>" % inline(b[1].replace("<b>", "").replace("</b>", ""), here))
+        elif kind == "ul":
+            out.append("<ul>%s</ul>" % "".join("<li>%s</li>" % inline(x, here) for x in b[1]))
+        elif kind == "columns":
+            cols = [render_blocks(c, here) for c in b[1]]
+            cols = [c for c in cols if c.strip()]
+            if len(cols) == 1:
+                out.append(cols[0])
+            elif cols:
+                out.append('<div class="cols cols-%d">%s</div>' % (len(cols), "".join('<div class="col">%s</div>' % c for c in cols)))
+        elif kind == "db":
+            out.append(render_db(b[1], here))
+        elif kind == "button":
+            if b[1] in BUTTONS:
+                label, pid = BUTTONS[b[1]]
+                page = BY_ID.get(pid)
+                if page:
+                    out.append('<p><a class="button" href="%s">%s</a></p>' % (attr(rel(here, page["slug"])), esc(label)))
+        elif kind == "embed":
+            out.append(render_embed(b[1]))
+    flush()
+    return "\n".join(out)
+
+
+def render_embed(src):
+    m = re.match(r"https://tally\.so/r/(\w+)", src)
+    if m:
+        return ('<iframe class="tally" src="https://tally.so/embed/%s?alignLeft=1&amp;hideTitle=1&amp;dynamicHeight=1" '
+                'loading="lazy" title="Iscrizione alla newsletter" width="100%%" height="320"></iframe>' % m.group(1))
+    return '<p><a href="%s" rel="noopener" target="_blank">%s</a></p>' % (attr(src), esc(src))
+
+
+def breadcrumb(page):
+    here = page["slug"]
+    parts = ['<a href="%s">Home</a>' % rel(here, "")]
+    sec = section_of(here)
+    if sec == "ricerca":
+        parts.append('<a href="%s#ricerca">Ricerca</a>' % rel(here, ""))
+    if page.get("parent"):
+        par = BY_SLUG[page["parent"]]
+        parts.append('<a href="%s">%s</a>' % (rel(here, par["slug"]), esc(par["title"])))
+    return '<nav class="crumbs" aria-label="Percorso">%s</nav>' % '<span class="sep" aria-hidden="true">/</span>'.join(parts)
+
+
+def ln_link(here, page, label=None):
+    label = esc(label or page["title"])
+    if page["slug"] == here:
+        return '<a href="%s" aria-current="page">%s</a>' % (rel(here, page["slug"]), label)
+    return '<a href="%s">%s</a>' % (rel(here, page["slug"]), label)
+
+
+def localnav(here):
+    top = here.split("/")[0]
+    if top in RESEARCH:
+        items = []
+        for a in RESEARCH:
+            ap = BY_SLUG[a]
+            kids = area_children(a) if a == top else []
+            sub = "<ul>%s</ul>" % "".join("<li>%s</li>" % ln_link(here, k) for k in kids) if kids else ""
+            items.append('<li class="ln-area%s">%s%s</li>' % (" is-open" if a == top else "", ln_link(here, ap), sub))
+        return ('<nav class="localnav" aria-label="Sezione Ricerca"><p class="ln-head">Ricerca</p><ul class="ln-list">%s</ul></nav>'
+                % "".join(items))
+    if top == PE:
+        items = ['<li class="ln-area is-open">%s</li>' % ln_link(here, BY_SLUG[PE], "Panoramica")]
+        for label, pages, single in pe_groups():
+            if single:
+                items.append('<li class="ln-area">%s</li>' % ln_link(here, pages[0]))
+            else:
+                sub = "".join("<li>%s</li>" % ln_link(here, p, short_child(p["title"], label)) for p in pages)
+                items.append('<li class="ln-area ln-group"><span>%s</span><ul>%s</ul></li>' % (esc(label), sub))
+        return ('<nav class="localnav" aria-label="Sezione Public Engagement"><p class="ln-head">Public Engagement</p>'
+                '<ul class="ln-list">%s</ul></nav>' % "".join(items))
     return ""
 
 
-def render_home(page, here="", variant=None):
-    variant = variant or SITE.get("hero", "rete")
+def prevnext(page):
+    here = page["slug"]
+    top = here.split("/")[0]
+    seq = area_children(top) if top in RESEARCH else pe_sequence() if top == PE else []
+    slugs = [p["slug"] for p in seq]
+    if here not in slugs:
+        return ""
+    i = slugs.index(here)
+    words = ("Tema precedente", "Tema successivo") if top in RESEARCH else ("Pagina precedente", "Pagina successiva")
+    out = []
+    if i > 0:
+        p = seq[i - 1]
+        out.append('<a class="pn-prev" href="%s"><span>%s</span>%s</a>' % (rel(here, p["slug"]), words[0], esc(p["title"])))
+    if i < len(seq) - 1:
+        p = seq[i + 1]
+        out.append('<a class="pn-next" href="%s"><span>%s</span>%s</a>' % (rel(here, p["slug"]), words[1], esc(p["title"])))
+    if not out:
+        return ""
+    return '<nav class="prevnext" aria-label="Pagine vicine">%s</nav>' % "".join(out)
+
+
+# ---------------------------------------------------------------- home
+
+def home_parts(page, here):
     blocks = page_blocks(page)
     intro = next(b for b in blocks if b[0] == "p")
     people, rest, mode = [], [], None
@@ -630,68 +826,61 @@ def render_home(page, here="", variant=None):
     html_people = "".join('<div class="group"><h3>%s</h3><ul class="people">%s</ul></div>' % (
         esc(t), "".join('<li><span class="person">%s</span><span class="role">%s</span></li>' % (n, r) for n, r in m))
         for t, m in groups)
+    embed = next((b for b in rest if b[0] == "embed"), None)
+    return intro, html_people, embed
 
-    # aree raccontate con lo scorrimento
+
+def recent_pubs(n=5):
+    return [r for r in sorted(load_db("articoli"), key=lambda r: -(r[1] or 0)) if r[3] and r[2].count(",") >= 1][:n]
+
+
+def render_home(page, here=""):
+    intro, html_people, embed = home_parts(page, here)
+    ss = sentences(intro[1])
+    about = plain(ss[1]) if len(ss) > 1 else plain(ss[0])
+
+    # ricerca: le aree scorrono, la tavola a sinistra si ridisegna
     figs, steps = [], []
-    for i, slug in enumerate(HOME_ORDER):
+    for i, slug in enumerate(RESEARCH):
         pg = BY_SLUG[slug]
-        fig = svg_inline(AREA_FIG[slug])
-        cap = CAPTIONS.get(slug, "")
-        figs.append('<figure class="stage-fig" data-i="%d">%s<figcaption>%s</figcaption></figure>' % (i, fig, esc(cap)))
-        themes = "".join('<li><a href="%s">%s</a></li>' % (rel(here, c["slug"]), esc(c["title"])) for c in area_children(slug))
+        figs.append('<figure class="stage-fig" data-i="%d">%s<figcaption>%s</figcaption></figure>'
+                    % (i, svg_inline(AREA_FIG[slug]), esc(CAPTIONS.get(slug, ""))))
+        kids = area_children(slug)
+        themes = "".join('<li><a href="%s">%s</a></li>' % (rel(here, c["slug"]), esc(c["title"])) for c in kids)
         steps.append(
             '<article class="step" data-i="%d" id="area-%s">'
             '<div class="step-fig">%s</div>'
             '<h3><a href="%s">%s</a></h3>'
-            '<p class="step-text">%s</p>'
-            '<p class="step-fact">%s</p>'
-            '%s'
-            '<a class="more" href="%s">Entra nell\'area</a>'
+            '<p class="step-text">%s</p>%s'
+            '<a class="more" href="%s">Pagina dell\'area</a>'
             '</article>' % (i, slug, svg_inline(AREA_FIG[slug], "fig fig-inline"), rel(here, slug), esc(pg["title"]),
-                            esc(lead_text(pg)), esc(area_fact(slug)),
-                            ('<ul class="step-themes">%s</ul>' % themes) if themes else "", rel(here, slug)))
+                            esc(lead_text(pg)), ('<ul class="step-themes">%s</ul>' % themes) if themes else "", rel(here, slug)))
 
-    if variant == "sequenza":
-        rows = []
-        for i, slug in enumerate(HOME_ORDER):
-            pg = BY_SLUG[slug]
-            themes = "".join('<li><a href="%s">%s</a></li>' % (rel(here, c["slug"]), esc(c["title"])) for c in area_children(slug))
-            rows.append('<article class="area-row"><div class="ar-head"><h3><a href="%s">%s</a></h3></div>'
-                        '<div class="ar-body"><p>%s</p>%s<a class="more" href="%s">Pagina dell\'area</a></div></article>'
-                        % (rel(here, slug), esc(pg["title"]), esc(lead_text(pg)),
-                           ('<ul class="step-themes">%s</ul>' % themes) if themes else "", rel(here, slug)))
-        areas_html = '<section class="areas wrap" id="aree"><h2 class="sec-title">Aree di ricerca e attività</h2><div class="area-list">%s</div></section>' % "".join(rows)
-    else:
-        areas_html = ('<section class="areas wrap" id="aree"><h2 class="sec-title">Aree di ricerca e attività</h2>'
-                      '<div class="scrolly"><div class="stage" aria-hidden="true">%s</div><div class="steps">%s</div></div></section>'
-                      % ("".join(figs), "".join(steps)))
-
-    # domande delle organizzazioni
-    questions = [r[3] for r in sorted(load_db("servizi"), key=lambda r: (r[1], r[0]))]
-    ra = BY_ID["1c039ba1644b8153b688f7d29a1b06c3"]
-    qhtml = "".join('<li%s>%s</li>' % (' class="on"' if i == 0 else "", esc(q)) for i, q in enumerate(questions))
-
-    # pubblicazioni recenti ed eventi
-    recent = [r for r in sorted(load_db("articoli"), key=lambda r: -(r[1] or 0)) if r[3] and r[2].count(",") >= 1][:5]
-    pubs = []
-    for d, y, text, doi in recent:
+    pe = BY_SLUG[PE]
+    recent = []
+    for d, y, text, doi in recent_pubs():
         url, label = doi_link(doi)
-        pubs.append('<li><span class="r-year">%s</span><span class="r-text">%s</span>%s</li>' % (
+        recent.append('<li><span class="r-year">%s</span><span class="r-text">%s%s</span></li>' % (
             esc(y), esc(text), (' <a class="doi" href="%s" rel="noopener" target="_blank">%s</a>' % (attr(url), label)) if url else ""))
-    ev = []
     ev_page = BY_ID["21c39ba1644b807696a8e2d1b2e99d9a"]
-    for name, nome, data, abstract in load_db("eventi")[:4]:
-        ev.append('<li><span class="r-year">%s</span><span class="r-text">%s</span></li>' % (esc(fmt_date(data)), esc(nome or name)))
+    ev = ['<li><span class="r-year">%s</span><span class="r-text">%s</span></li>' % (esc(fmt_date(data)), esc(nome or name))
+          for name, nome, data, abstract in load_db("eventi")[:4]]
 
-    embed = next((b for b in rest if b[0] == "embed"), None)
     body = [
-        hero_html(variant, here, ra),
-        '<section class="about wrap"><p class="about-text">%s</p></section>' % inline(intro[1], here),
-        areas_html,
-        '<section class="recent wrap"><div class="recent-col"><h2 class="sec-title">Pubblicazioni recenti</h2><ol class="rlist">%s</ol></div>'
+        hero_html(here),
+        '<section class="home-about wrap"><h2 class="sec-title">Il Centro</h2><div class="ha-body"><p>%s</p>'
+        '<a class="more" href="%s">Presentazione, composizione e sede</a></div></section>' % (esc(about), rel(here, "centro")),
+        '<section class="areas wrap" id="ricerca"><h2 class="sec-title">Aree di ricerca</h2>'
+        '<div class="scrolly"><div class="stage" aria-hidden="true">%s</div><div class="steps">%s</div></div></section>'
+        % ("".join(figs), "".join(steps)),
+        '<section class="home-pe" id="public-engagement"><div class="wrap hp-grid"><div class="hp-text">'
+        '<h2 class="sec-title">Public Engagement</h2><p class="hp-lead">%s</p>%s<a class="more" href="%s">Pagina del Public Engagement</a></div>'
+        '<div class="hp-fig">%s</div></div></section>'
+        % (esc(lead_text(pe, 1)), pe_index(here), rel(here, PE), plate(PE, "plate on-view")),
+        '<section class="recent wrap"><div class="recent-col"><h2 class="sec-title">Pubblicazioni recenti</h2><ol class="rlist">%s</ol>'
+        '<a class="more" href="%s">Tutte le pubblicazioni</a></div>'
         '<div class="recent-col"><h2 class="sec-title">Eventi</h2><ol class="rlist">%s</ol><a class="more" href="%s">Tutti gli eventi</a></div></section>'
-        % ("".join(pubs), "".join(ev), rel(here, ev_page["slug"])),
-        '<section class="composition wrap"><h2 class="sec-title">Composizione del Centro</h2><div class="groups">%s</div></section>' % html_people,
+        % ("".join(recent), rel(here, "pubblicazioni"), "".join(ev), rel(here, ev_page["slug"])),
     ]
     if embed:
         body.append('<section class="news"><div class="wrap news-wrap"><div><h2>Newsletter</h2>'
@@ -700,68 +889,207 @@ def render_home(page, here="", variant=None):
     return "\n".join(body)
 
 
-def hero_html(variant, here, ra):
-    kicker = '<p class="hero-kicker">Università degli Studi di Verona, Dipartimento di Scienze Umane</p>'
-    title = '<h1><span class="h1-name">Centro di Ricerca APRESO</span><span class="h1-sub">Applied Research in Society and Organizations</span></h1>'
-    lead = ('<p class="hero-lead">Centro di Ricerca e Innovazione dedicato al lavoro, alle organizzazioni e alle trasformazioni '
-            'che le nuove tecnologie introducono nei contesti professionali.</p>')
-    text = '<div class="hero-text">%s%s%s</div>' % (kicker, title, lead)
-    if variant == "sequenza":
-        figs, nav = [], []
-        for i, sl in enumerate(HOME_ORDER):
-            pg = BY_SLUG[sl]
-            figs.append('<figure class="show-fig%s" data-i="%d">%s<figcaption><a href="%s">%s</a><span>%s</span></figcaption></figure>'
-                        % (" on" if i == 0 else "", i, svg_inline(AREA_FIG[sl]), rel(here, sl), esc(pg["title"]), esc(CAPTIONS.get(sl, ""))))
-            nav.append('<li><button type="button" data-i="%d"%s>%s</button></li>'
-                       % (i, ' aria-current="true"' if i == 0 else "", esc(SHORT.get(sl, pg["title"]))))
-        viz = ('<div class="hero-show" aria-label="Tavole delle aree di ricerca"><div class="show-stage">%s</div>'
-               '<ol class="show-nav">%s</ol></div>' % ("".join(figs), "".join(nav)))
-        return '<section class="hero hero-sequenza">%s%s</section>' % (text, viz)
-    if variant == "tavola":
-        slug = "research-on-hr-functions"
-        viz = ('<figure class="hero-plate">%s<figcaption>Figura. %s</figcaption></figure>'
-               % (svg_inline(AREA_FIG[slug]), esc(CAPTIONS.get(slug, ""))))
-        return '<section class="hero hero-tavola">%s%s</section>' % (text, viz)
-    if variant == "indice":
-        thumbs = "".join('<li><a href="%s">%s<span>%s</span></a></li>' % (rel(here, sl), svg_inline(AREA_FIG[sl]), esc(BY_SLUG[sl]["title"]))
-                         for sl in HOME_ORDER)
-        return '<section class="hero hero-indice"><div class="wrap">%s</div><ul class="plates wrap">%s</ul></section>' % (text, thumbs)
-    return ('<section class="hero">%s<div class="hero-viz"><canvas id="net" aria-hidden="true"></canvas>'
-            '<p class="viz-note">Una rete di persone e relazioni: la lente rende visibile ciò che si misura.</p></div></section>' % text)
+def hero_html(here):
+    return ('<section class="hero">'
+            '<div class="hero-text">'
+            '<p class="hero-kicker">Università degli Studi di Verona<br>Dipartimento di Scienze Umane</p>'
+            '<h1><span class="h1-name">Centro di Ricerca APRESO</span><span class="h1-sub">Applied Research in Society and Organizations</span></h1>'
+            '<p class="hero-lead">Centro di Ricerca e Innovazione dedicato al lavoro, alle organizzazioni e alle trasformazioni '
+            'che le nuove tecnologie introducono nei contesti professionali.</p>'
+            '</div>'
+            '<figure class="hero-map netmap"><canvas aria-hidden="true"></canvas>'
+            '<figcaption>Aree, temi di ricerca e attività del Centro. Le linee tra temi di aree diverse indicano coautori in comune nelle pubblicazioni.</figcaption>'
+            '<script type="application/json">%s</script></figure>'
+            '</section>' % map_data(here))
 
+
+# ---------------------------------------------------------------- pagine generate: il Centro e le pubblicazioni
+
+def render_centro(page):
+    here = page["slug"]
+    home = BY_SLUG[""]
+    intro, html_people, embed = home_parts(home, here)
+    ss = sentences(intro[1])
+    f = SITE["footer"]
+    head = ('<header class="page-head"><div class="wrap ph-grid"><div class="ph-text">%s<h1>Il Centro</h1><p class="ph-lead">%s</p></div></div></header>'
+            % (breadcrumb(page), inline(ss[0], here)))
+    body = ('<div class="wrap centro">'
+            '<section class="c-sec"><h2 class="sec-title">Presentazione</h2><div class="c-text"><p>%s</p></div></section>'
+            '<section class="c-sec" id="composizione"><h2 class="sec-title">Composizione del Centro</h2><div class="groups">%s</div></section>'
+            '<section class="c-sec" id="sede"><h2 class="sec-title">Sede e contatti</h2><div class="c-contacts">'
+            '<div><p class="c-label">Sede</p><p>%s<br><a href="%s" rel="noopener" target="_blank">%s</a></p></div>'
+            '<div><p class="c-label">Posta elettronica</p><p><a href="mailto:%s">%s</a></p></div>'
+            '<div><p class="c-label">Canali</p><p>%s</p></div></div></section>'
+            '</div>' % (inline(" ".join(ss[1:]), here), html_people, esc(f["address"][0]), attr(f["address"][2]), esc(f["address"][1]),
+                        attr(f["email"]), esc(f["email"]),
+                        "<br>".join('<a href="%s" rel="noopener" target="_blank">%s</a>' % (attr(u), esc(n)) for n, u in f["social"])))
+    return head + body
+
+
+def render_pubblicazioni(page):
+    here = page["slug"]
+    d2t = dominio_theme()
+    rows = [r for r in load_db("articoli") if r[2] and r[2].count(",") >= 1 and r[0] in d2t]
+    rows.sort(key=lambda r: (-(r[1] or 0), r[2]))
+    years = {}
+    for r in rows:
+        years.setdefault(r[1], []).append(r)
+    used_areas = [a for a in RESEARCH if any(d2t[r[0]]["slug"].split("/")[0] == a for r in rows)]
+    blocks = []
+    for y in sorted(years, reverse=True):
+        items = []
+        for d, yy, text, doi in years[y]:
+            t = d2t[d]
+            area = t["slug"].split("/")[0]
+            url, label = doi_link(doi)
+            tail = ""
+            if url and url not in text:
+                tail = ' <a class="doi" href="%s" rel="noopener" target="_blank">%s</a>' % (attr(url), label)
+            elif label and not url:
+                tail = ' <span class="isbn">%s</span>' % esc(label)
+            items.append('<li data-area="%s">%s%s<a class="pub-theme" href="%s">%s</a></li>'
+                         % (attr(area), inline(text, here), tail, rel(here, t["slug"]), esc(t["title"])))
+        blocks.append('<div class="year-block"><h2 class="year">%s</h2><ol class="publist">%s</ol></div>' % (esc(y), "".join(items)))
+    head = ('<header class="page-head"><div class="wrap ph-grid"><div class="ph-text">%s<h1>Pubblicazioni</h1>'
+            '<p class="ph-lead">Articoli, capitoli e contributi a convegni del Centro, ordinati per anno. Ogni voce rimanda al tema di ricerca a cui appartiene.</p></div></div></header>'
+            % breadcrumb(page))
+    filters = ('<div class="filters filters-2" role="search">'
+               '<label><span>Cerca</span><input type="search" id="p-q" placeholder="Autore, titolo, rivista"></label>'
+               '<label><span>Area di ricerca</span><select id="p-area"><option value="">Tutte</option>%s</select></label>'
+               '<p class="note empty" id="p-empty" hidden>Nessuna pubblicazione corrisponde ai filtri.</p></div>'
+               % "".join('<option value="%s">%s</option>' % (attr(a), esc(BY_SLUG[a]["title"])) for a in used_areas))
+    js = """<script>
+(function(){var q=document.getElementById('p-q'),a=document.getElementById('p-area'),e=document.getElementById('p-empty');
+var items=[].slice.call(document.querySelectorAll('.publist > li')),blocks=[].slice.call(document.querySelectorAll('.pubs-all .year-block'));
+function run(){var s=q.value.trim().toLowerCase(),n=0;items.forEach(function(li){var ok=(!s||li.textContent.toLowerCase().indexOf(s)>-1)&&(!a.value||li.dataset.area===a.value);li.hidden=!ok;if(ok)n++;});
+blocks.forEach(function(b){b.hidden=!b.querySelector('li:not([hidden])');});e.hidden=n>0;}
+[q,a].forEach(function(x){x.addEventListener('input',run);});})();
+</script>"""
+    return head + '<div class="wrap"><section class="pubs pubs-all">%s%s</section></div>%s' % (filters, "".join(blocks), js)
+
+
+SYNTH = [
+    {"id": "centro", "slug": "centro", "title": "Il Centro", "kind": "centro"},
+    {"id": "pubblicazioni", "slug": "pubblicazioni", "title": "Pubblicazioni", "kind": "pubblicazioni"},
+]
+
+
+# ---------------------------------------------------------------- pagine interne
 
 def render_page(page):
     here = page["slug"]
     kind = page.get("kind", "sub")
     if kind == "home":
         return render_home(page)
+    if kind == "centro":
+        return render_centro(page)
+    if kind == "pubblicazioni":
+        return render_pubblicazioni(page)
     blocks = page_blocks(page)
     if kind == "link":
         return ('<div class="wrap linkpage"><img class="link-logo" src="%s" alt="APRESO e Università degli Studi di Verona" width="480" height="75">%s</div>'
                 % (asset(here, "assets/logo.png"), render_blocks(blocks, here)))
-    area = here.split("/")[0]
-    fig = ""
-    if area in AREA_FIG and kind in ("area", "sub"):
-        fig = '<div class="head-fig">%s</div>' % svg_inline(AREA_FIG[area])
-    head = ('<header class="page-head%s"><div class="head-text">%s<h1>%s</h1></div>%s</header>'
-            % (" has-fig" if fig else "", breadcrumb(page), esc(page["title"]), fig))
+    if kind == "plain":
+        return ('<header class="page-head"><div class="wrap ph-grid"><div class="ph-text">%s<h1>%s</h1></div></div></header>'
+                '<div class="wrap"><div class="content">%s</div></div>' % (breadcrumb(page), esc(page["title"]), render_blocks(blocks, here)))
+    blocks = flatten(blocks)
+    lead, blocks = split_lead(blocks)
+    top = here.split("/")[0]
+    fig, cls = "", ""
+    if kind == "area" and top in AREA_FIG:
+        fig, cls = '<div class="ph-fig">%s</div>' % plate(top), " has-fig"
+    elif kind == "sub" and (top in RESEARCH or top == PE):
+        fig, cls = ('<figure class="ph-map netmap"><canvas aria-hidden="true"></canvas><figcaption>%s nella mappa del Centro</figcaption>'
+                    '<script type="application/json">%s</script></figure>'
+                    % ("Il tema" if top in RESEARCH else "L'attività", map_data(here, here))), " has-map"
+    head = ('<header class="page-head%s"><div class="wrap ph-grid"><div class="ph-text">%s<h1>%s</h1>%s</div>%s</div></header>'
+            % (cls, breadcrumb(page), esc(page["title"]),
+               ('<p class="ph-lead">%s</p>' % inline(lead, here)) if lead else "", fig))
     content = render_blocks(blocks, here)
-    if kind != "area" and not content.startswith('<div class="lead">'):
-        content = re.sub(r"^<p>", '<p class="lead-p">', content, count=1)
-    aside = ""
-    if kind == "sub" and page.get("parent"):
-        aside = siblings(page)
-    parts = ['<div class="wrap">', head,
-             '<div class="page-body%s"><div class="content">%s</div>%s</div>' % (" with-aside" if aside else "", content, aside),
-             "</div>"]
-    return "\n".join(parts)
+    if kind == "sub":
+        content += prevnext(page)
+    nav = localnav(here)
+    return (head + '<div class="wrap page-grid%s">%s<div class="content">%s</div></div>'
+            % (" has-nav" if nav else "", ('<aside class="ln-col">%s</aside>' % nav) if nav else "", content))
 
 
 def description(page):
-    if page.get("kind") == "home" or "file" not in page:
+    if page.get("kind") in ("home", "centro") or "file" not in page:
         return SITE["description"]
     t = first_text(page, 180)
     return t or SITE["description"]
+
+
+# ---------------------------------------------------------------- intestazione, menu e piè di pagina
+
+def mega_ricerca(here):
+    cols = []
+    for a in RESEARCH:
+        ap = BY_SLUG[a]
+        kids = area_children(a)
+        if kids:
+            inner = "<ul>%s</ul>" % "".join('<li><a href="%s">%s</a></li>' % (rel(here, k["slug"]), esc(k["title"])) for k in kids)
+        else:
+            inner = '<p class="pc-text">%s</p>' % esc(first_text(ap, 170))
+        cols.append('<div class="pcol"><a class="pc-head" href="%s">%s</a>%s</div>' % (rel(here, a), esc(ap["title"]), inner))
+    return '<div class="panel-in panel-4">%s</div>' % "".join(cols)
+
+
+def mega_pe(here):
+    pe = BY_SLUG[PE]
+    cols = ['<div class="pcol pcol-intro"><a class="pc-head" href="%s">Public Engagement</a><p class="pc-text">%s</p></div>'
+            % (rel(here, PE), esc(lead_text(pe, 1)))]
+    for label, pages, single in pe_groups():
+        if single:
+            p = pages[0]
+            cols.append('<div class="pcol"><a class="pc-head" href="%s">%s</a><p class="pc-text">%s</p></div>'
+                        % (rel(here, p["slug"]), esc(p["title"]), esc(first_text(p, 140))))
+        else:
+            items = "".join('<li><a href="%s">%s</a></li>' % (rel(here, p["slug"]), esc(short_child(p["title"], label))) for p in pages)
+            cols.append('<div class="pcol"><p class="pc-head pc-plain">%s</p><ul>%s</ul></div>' % (esc(label), items))
+    return '<div class="panel-in panel-pe">%s</div>' % "".join(cols)
+
+
+def site_nav(here):
+    sec = section_of(here)
+
+    def link(label, slug):
+        cur = ' aria-current="page"' if sec == slug else ""
+        return '<li><a class="nav-link" href="%s"%s>%s</a></li>' % (rel(here, slug), cur, esc(label))
+
+    def panel(label, key, inner):
+        cur = " is-current" if sec == key else ""
+        return ('<li class="has-panel"><button type="button" class="nav-link nav-btn%s" aria-expanded="false" aria-controls="panel-%s">%s</button>'
+                '<div class="panel" id="panel-%s">%s</div></li>' % (cur, key, esc(label), key, inner))
+
+    return ('<nav class="site-nav" id="site-nav" aria-label="Menu principale"><ul class="nav-top">%s%s%s%s</ul></nav>'
+            % (link("Il Centro", "centro"), panel("Ricerca", "ricerca", mega_ricerca(here)),
+               panel("Public Engagement", PE, mega_pe(here)), link("Pubblicazioni", "pubblicazioni")))
+
+
+def site_foot(here):
+    f = SITE["footer"]
+    year = date.today().year
+    research = "".join('<li><a href="%s">%s</a></li>' % (rel(here, a), esc(BY_SLUG[a]["title"])) for a in RESEARCH)
+    pe = ['<li><a href="%s">Panoramica</a></li>' % rel(here, PE)]
+    for label, pages, single in pe_groups():
+        target = pages[0]
+        pe.append('<li><a href="%s">%s</a></li>' % (rel(here, target["slug"]), esc(target["title"] if single else label)))
+    social = "".join('<li><a href="%s" rel="noopener" target="_blank">%s</a></li>' % (attr(u), esc(n)) for n, u in f["social"])
+    return ('<footer class="site-foot"><div class="foot-grid">'
+            '<div class="foot-id"><p class="foot-name">Centro di Ricerca APRESO</p><p>Applied Research in Society and Organizations<br>'
+            'Dipartimento di Scienze Umane<br>Università degli Studi di Verona</p>'
+            '<p class="foot-addr"><a href="%s" rel="noopener" target="_blank">%s</a><br><a href="mailto:%s">%s</a></p></div>'
+            '<div><p class="foot-label">Il Centro</p><ul><li><a href="%s">Presentazione</a></li><li><a href="%s#composizione">Composizione</a></li>'
+            '<li><a href="%s">Pubblicazioni</a></li><li><a href="%s#sede">Sede e contatti</a></li></ul></div>'
+            '<div><p class="foot-label">Ricerca</p><ul>%s</ul></div>'
+            '<div><p class="foot-label">Public Engagement</p><ul>%s</ul></div>'
+            '<div><p class="foot-label">Canali</p><ul>%s</ul></div>'
+            '</div><div class="foot-bottom"><span>© %d Centro di Ricerca APRESO, Università degli Studi di Verona</span>'
+            '<a href="%s">Privacy policy</a></div></footer>'
+            % (attr(f["address"][2]), esc(f["address"][1]), attr(f["email"]), esc(f["email"]),
+               rel(here, "centro"), rel(here, "centro"), rel(here, "pubblicazioni"), rel(here, "centro"),
+               research, "".join(pe), social, year, rel(here, "privacy-policy")))
 
 
 def layout(page, body):
@@ -769,14 +1097,6 @@ def layout(page, body):
     a = lambda p: asset(here, p)
     title = SITE["site_name"] if page.get("kind") == "home" else "%s | APRESO" % page["title"]
     canonical = SITE["base_url"] + "/" + (here + "/" if here else "")
-    nav = []
-    top = here.split("/")[0]
-    for label, slug in SITE["nav"]:
-        cur = ' aria-current="page"' if top == slug else ""
-        nav.append('<li><a href="%s"%s>%s</a></li>' % (rel(here, slug), cur, esc(label)))
-    f = SITE["footer"]
-    social = "".join('<li><a href="%s" rel="noopener" target="_blank">%s</a></li>' % (attr(u), esc(n)) for n, u in f["social"])
-    year = date.today().year
     desc = description(page)
     return f"""<!DOCTYPE html>
 <html lang="it">
@@ -808,21 +1128,13 @@ def layout(page, body):
 <div class="head-row">
 <a class="brand" href="{rel(here, '')}"><img src="{a('assets/logo.png')}" alt="APRESO, Università degli Studi di Verona" width="320" height="50"></a>
 <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav"><span class="mb-lines" aria-hidden="true"></span><span class="visually-hidden">Menu</span></button>
-<nav class="site-nav" id="site-nav" aria-label="Menu principale"><ul>{''.join(nav)}</ul></nav>
+{site_nav(here)}
 </div>
 </header>
 <main id="main">
 {body}
 </main>
-<footer class="site-foot">
-<div class="foot-grid">
-<div class="foot-id"><p class="foot-name">Centro di Ricerca APRESO</p><p>Applied Research in Society and Organizations<br>Dipartimento di Scienze Umane, Università degli Studi di Verona</p></div>
-<div><p class="foot-label">Dove siamo</p><p><a href="{attr(f['address'][2])}" rel="noopener" target="_blank">{esc(f['address'][1])}</a></p></div>
-<div><p class="foot-label">Contatti</p><p><a href="mailto:{attr(f['email'])}">{esc(f['email'])}</a></p></div>
-<div><p class="foot-label">Social</p><ul class="foot-social">{social}</ul></div>
-</div>
-<div class="foot-bottom"><span>© {year} Centro di Ricerca APRESO, Università degli Studi di Verona</span><a href="{rel(here, 'privacy-policy')}">Privacy policy</a></div>
-</footer>
+{site_foot(here)}
 </body>
 </html>
 """
@@ -841,7 +1153,7 @@ def main():
         shutil.rmtree(OUT)
     shutil.copytree(os.path.join(ROOT, "assets"), os.path.join(OUT, "assets"))
     urls = []
-    for page in PAGES:
+    for page in PAGES + SYNTH:
         body = render_page(page)
         html_text = layout(page, body)
         target = os.path.join(OUT, page["slug"], "index.html") if page["slug"] else os.path.join(OUT, "index.html")
@@ -853,16 +1165,12 @@ def main():
         if page.get("kind") != "link":
             urls.append(SITE["base_url"] + "/" + (page["slug"] + "/" if page["slug"] else ""))
         print("  ok", "/" + page["slug"])
-    for v in SITE.get("preview_variants", []):
-        pv = dict(BY_SLUG[""], slug="prova-" + v)
-        html_v = layout(pv, render_home(BY_SLUG[""], pv["slug"], v)).replace("<head>", '<head>\n<meta name="robots" content="noindex">', 1)
-        write(os.path.join(OUT, "prova-" + v, "index.html"), html_v)
-        print("  ok /prova-" + v)
-    notfound = {"slug": "", "title": "Pagina non trovata", "kind": "plain", "id": "404"}
-    body404 = ('<div class="wrap"><header class="page-head"><h1>Pagina non trovata</h1></header>'
-               '<div class="content"><p>La pagina cercata non esiste o è stata spostata.</p>'
-               '<p><a class="button" href="/">Torna alla home</a></p></div></div>')
-    html404 = layout(notfound, body404).replace('href="./', 'href="/').replace('src="assets/', 'src="/assets/').replace('href="assets/', 'href="/assets/')
+    notfound = {"slug": "", "title": "Pagina non trovata", "kind": "plain404", "id": "404"}
+    body404 = ('<header class="page-head"><div class="wrap ph-grid"><div class="ph-text"><h1>Pagina non trovata</h1>'
+               '<p class="ph-lead">La pagina cercata non esiste o è stata spostata.</p></div></div></header>'
+               '<div class="wrap"><div class="content"><p><a class="button" href="/">Torna alla home</a></p></div></div>')
+    html404 = layout(notfound, body404).replace('href="./"', 'href="/"')
+    html404 = re.sub(r'(href|src)="(?!https?:|/|#|mailto:)([^"]*)"', r'\1="/\2"', html404)
     write(os.path.join(OUT, "404.html"), html404)
     sitemap = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     sitemap += ["<url><loc>%s</loc><lastmod>%s</lastmod></url>" % (u, SITE["synced"]) for u in urls]
@@ -872,7 +1180,7 @@ def main():
     if SITE.get("custom_domain"):
         write(os.path.join(OUT, "CNAME"), SITE["custom_domain"] + "\n")
     write(os.path.join(OUT, ".nojekyll"), "")
-    print("Sito costruito in _site con %d pagine." % len(PAGES))
+    print("Sito costruito in _site con %d pagine." % (len(PAGES) + len(SYNTH)))
 
 
 if __name__ == "__main__":
