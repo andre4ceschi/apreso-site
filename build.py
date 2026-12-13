@@ -534,7 +534,7 @@ def svg_inline(name, cls="fig"):
     svg = open(os.path.join(ROOT, "assets", "slides", name), encoding="utf-8").read()
     svg = re.sub(r'<rect width="1600" height="720" fill="#FFFFFF"/>', "", svg, count=1)
     svg = re.sub(r'<svg ([^>]*?)width="1600" height="720"', r'<svg \1', svg, count=1)
-    svg = svg.replace('viewBox="0 0 1600 720"', 'viewBox="130 40 1340 650"', 1)
+    svg = svg.replace('viewBox="0 0 1600 720"', 'viewBox="40 20 1520 690"', 1)
     k = [0]
 
     def tag(m):
@@ -549,9 +549,11 @@ def svg_inline(name, cls="fig"):
             c = "d"
         else:
             c = "f"
-        return '<%s class="%s" style="--k:%d"%s' % (el, c, k[0], attrs)
+        return '<%s class="%s" style="--k:@@%d@@"%s' % (el, c, k[0], attrs)
 
     svg = re.sub(r"<(line|path|polyline|polygon|circle|rect|ellipse|text)(\s[^>]*)", tag, svg)
+    total = max(k[0], 1)
+    svg = re.sub(r"@@(\d+)@@", lambda m: "%d" % round(int(m.group(1)) * 110 / total), svg)
     return svg.replace("<svg ", '<svg class="%s" aria-hidden="true" focusable="false" preserveAspectRatio="xMidYMid meet" ' % cls, 1)
 
 
@@ -598,8 +600,8 @@ def lead_text(page, sentences=2, limit=380):
     return ""
 
 
-def render_home(page):
-    here = ""
+def render_home(page, here="", variant=None):
+    variant = variant or SITE.get("hero", "rete")
     blocks = page_blocks(page)
     intro = next(b for b in blocks if b[0] == "p")
     people, rest, mode = [], [], None
@@ -668,16 +670,7 @@ def render_home(page):
 
     embed = next((b for b in rest if b[0] == "embed"), None)
     body = [
-        '<section class="hero">'
-        '<div class="hero-text">'
-        '<h1>Misurare con precisione per innovare in modo responsabile</h1>'
-        '<p class="hero-lead">APRESO è il Centro di Ricerca e Innovazione dell\'Università degli Studi di Verona sul lavoro, '
-        'sulle organizzazioni e sulle trasformazioni che le nuove tecnologie portano nei contesti professionali.</p>'
-        '<p class="hero-links"><a href="#aree">Le aree di ricerca</a><a href="%s">Lavorare con il Centro</a></p>'
-        '</div>'
-        '<div class="hero-viz"><canvas id="net" aria-hidden="true"></canvas>'
-        '<p class="viz-note">Una rete di persone e relazioni: la lente rende visibile ciò che si misura.</p></div>'
-        '</section>' % rel(here, ra["slug"]),
+        hero_html(variant, here, ra),
         '<section class="about wrap"><p class="about-text">%s</p></section>' % inline(intro[1], here),
         '<section class="areas wrap" id="aree"><h2 class="sec-title">Aree di ricerca e attività</h2>'
         '<div class="scrolly"><div class="stage" aria-hidden="true">%s</div><div class="steps">%s</div></div></section>'
@@ -697,6 +690,26 @@ def render_home(page):
                     '<p>Eventi, progetti e pubblicazioni del Centro, qualche volta l\'anno.</p></div>%s</div></section>'
                     % render_embed(embed[1]))
     return "\n".join(body)
+
+
+def hero_html(variant, here, ra):
+    kicker = '<p class="hero-kicker">Centro di Ricerca e Innovazione, Dipartimento di Scienze Umane, Università degli Studi di Verona</p>'
+    title = '<h1>Misurare con precisione per innovare in modo responsabile</h1>'
+    lead = ('<p class="hero-lead">APRESO studia il lavoro, le organizzazioni e le trasformazioni che le nuove tecnologie '
+            'portano nei contesti professionali, con un approccio scientist-practitioner fondato sul metodo.</p>')
+    links = '<p class="hero-links"><a href="#aree">Le aree di ricerca</a><a href="%s">Lavorare con il Centro</a></p>' % rel(here, ra["slug"])
+    text = '<div class="hero-text">%s%s%s%s</div>' % (kicker, title, lead, links)
+    if variant == "tavola":
+        slug = "research-on-hr-functions"
+        viz = ('<figure class="hero-plate">%s<figcaption>Figura. %s</figcaption></figure>'
+               % (svg_inline(AREA_FIG[slug]), esc(CAPTIONS.get(slug, ""))))
+        return '<section class="hero hero-tavola">%s%s</section>' % (text, viz)
+    if variant == "indice":
+        thumbs = "".join('<li><a href="%s">%s<span>%s</span></a></li>' % (rel(here, sl), svg_inline(AREA_FIG[sl]), esc(BY_SLUG[sl]["title"]))
+                         for sl in HOME_ORDER)
+        return '<section class="hero hero-indice"><div class="wrap">%s</div><ul class="plates wrap">%s</ul></section>' % (text, thumbs)
+    return ('<section class="hero">%s<div class="hero-viz"><canvas id="net" aria-hidden="true"></canvas>'
+            '<p class="viz-note">Una rete di persone e relazioni: la lente rende visibile ciò che si misura.</p></div></section>' % text)
 
 
 def render_page(page):
@@ -825,6 +838,11 @@ def main():
         if page.get("kind") != "link":
             urls.append(SITE["base_url"] + "/" + (page["slug"] + "/" if page["slug"] else ""))
         print("  ok", "/" + page["slug"])
+    for v in SITE.get("preview_variants", []):
+        pv = dict(BY_SLUG[""], slug="prova-" + v)
+        html_v = layout(pv, render_home(BY_SLUG[""], pv["slug"], v)).replace("<head>", '<head>\n<meta name="robots" content="noindex">', 1)
+        write(os.path.join(OUT, "prova-" + v, "index.html"), html_v)
+        print("  ok /prova-" + v)
     notfound = {"slug": "", "title": "Pagina non trovata", "kind": "plain", "id": "404"}
     body404 = ('<div class="wrap"><header class="page-head"><h1>Pagina non trovata</h1></header>'
                '<div class="content"><p>La pagina cercata non esiste o è stata spostata.</p>'
