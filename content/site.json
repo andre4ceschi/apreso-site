@@ -534,10 +534,6 @@
     "tools": "(a) Curve caratteristiche degli item; (b) matrice delle saturazioni fattoriali; (c) scree plot con analisi parallela.",
     "public-engagement": "(a) Rete di diffusione dal Centro alle comunità professionali; (b) curva di adozione; (c) progetti di ricerca e innovazione per anno di avvio, dati del Centro."
   },
-  "hero": "rete",
-  "preview_variants": [
-    "rete",
-    "tavola",
-    "indice"
-  ]
+  "hero": "sequenza",
+  "preview_variants": []
 }
