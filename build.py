@@ -1092,6 +1092,13 @@ def site_foot(here):
                research, "".join(pe), social, year, rel(here, "privacy-policy")))
 
 
+def asset_version(path):
+    """Impronta del file, aggiunta all'indirizzo perché il browser non usi copie vecchie."""
+    import hashlib
+    with open(os.path.join(ROOT, path), "rb") as fh:
+        return hashlib.sha1(fh.read()).hexdigest()[:10]
+
+
 def layout(page, body):
     here = page["slug"]
     a = lambda p: asset(here, p)
@@ -1118,8 +1125,8 @@ def layout(page, body):
 <link rel="apple-touch-icon" href="{a('assets/apple-touch-icon.png')}">
 <link rel="preload" href="{a('assets/fonts/montserrat-latin-400-normal.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{a('assets/fonts/montserrat-latin-600-normal.woff2')}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{a('assets/style.css')}">
-<script src="{a('assets/site.js')}" defer></script>
+<link rel="stylesheet" href="{a('assets/style.css')}?v={asset_version('assets/style.css')}">
+<script src="{a('assets/site.js')}?v={asset_version('assets/site.js')}" defer></script>
 </head>
 <body class="k-{page.get('kind', 'sub')}">
 <a class="skip" href="#main">Vai al contenuto</a>
