@@ -60,6 +60,8 @@ a.pc-head:hover{color:var(--red);text-decoration:none}
 .pcol li a:hover{color:var(--red);text-decoration:none;transform:translateX(4px)}
 .pc-text{font-size:14px;line-height:1.6;color:var(--mid);margin:0}
 .menu-button{display:none}
+.lang-switch{flex:none;font-size:13px;font-weight:600;letter-spacing:.04em;color:var(--black);border:1px solid var(--line);padding:5px 9px;line-height:1;transition:border-color .2s,color .2s}
+.lang-switch:hover{border-color:var(--red);color:var(--red);text-decoration:none}
 
 /* filetto rosso dei titoli di sezione */
 .sec-title,.index-title,.content>h2,.ln-head{position:relative;padding-top:22px}
@@ -74,6 +76,8 @@ a.pc-head:hover{color:var(--red);text-decoration:none}
 .h1-name{display:block;font-size:clamp(38px,3.7vw,58px);font-weight:400;line-height:1.06;letter-spacing:-.03em;color:var(--black)}
 .h1-sub{display:block;font-size:clamp(17px,1.45vw,21px);font-weight:400;line-height:1.4;letter-spacing:0;color:var(--graphite);margin-top:16px}
 .hero-lead{font-size:18px;line-height:1.7;color:var(--graphite);max-width:29em;margin:0;padding-top:24px;border-top:1px solid var(--line)}
+.hero-viz{position:relative;min-height:480px}
+#net{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 .hero-map{position:relative;margin:0;min-height:480px;display:flex;flex-direction:column}
 .hero-map canvas{position:relative;flex:1;width:100%;min-height:0;touch-action:pan-y}
 .hero-map figcaption{max-width:34em;margin:0;font-size:12.5px;line-height:1.55;color:var(--mid);padding:8px 24px 22px 0}
@@ -327,7 +331,9 @@ h3.group{font-size:17px;color:var(--black);margin:40px 0 6px}
   :root{--head:72px}
   .wrap,.head-row{padding:0 22px}
   .brand img{width:250px}
-  .menu-button{display:block;width:44px;height:44px;border:0;background:none;padding:10px;cursor:pointer}
+  .menu-button{display:block;width:44px;height:44px;border:0;background:none;padding:10px;cursor:pointer;order:3}
+  .lang-switch{order:2;margin-left:auto}
+  .brand{order:1}
   .mb-lines,.mb-lines::before,.mb-lines::after{display:block;width:24px;height:2px;background:var(--black);position:relative;transition:transform .3s var(--ease),background .2s}
   .mb-lines::before,.mb-lines::after{content:"";position:absolute;left:0}
   .mb-lines::before{top:-7px}.mb-lines::after{top:7px}
@@ -351,6 +357,7 @@ h3.group{font-size:17px;color:var(--black);margin:40px 0 6px}
 
   .hero{grid-template-columns:1fr;padding:0;min-height:0}
   .hero-text{padding:40px 22px 8px}
+  .hero-viz{min-height:380px}
   .hero-map{min-height:0;margin:8px 0 0}
   .hero-map canvas{flex:none;height:440px}
   .hero-map figcaption{padding:10px 22px 0;max-width:none}
@@ -393,4 +400,4 @@ h3.group{font-size:17px;color:var(--black);margin:40px 0 6px}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
-@media print{.site-head,.site-foot,.hero-map,.news,.ln-col,.progress,.prevnext{display:none}}
+@media print{.site-head,.site-foot,.hero-map,.hero-viz,.news,.ln-col,.progress,.prevnext{display:none}}
