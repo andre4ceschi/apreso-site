@@ -72,6 +72,36 @@
     setTimeout(function () { draw(svg); }, 200 + i * 260);
   });
 
+  /* home: sequenza delle tavole delle aree */
+  var show = document.querySelector(".hero-show");
+  if (show) {
+    var sfigs = show.querySelectorAll(".show-fig");
+    var sbtn = show.querySelectorAll(".show-nav button");
+    var si = 0;
+    sfigs.forEach(function (f) { prepare(f.querySelector(".fig")); });
+    function go(i) {
+      sfigs[si].classList.remove("on");
+      undraw(sfigs[si].querySelector(".fig"));
+      sbtn[si].removeAttribute("aria-current");
+      sbtn[si].classList.remove("run");
+      si = (i + sfigs.length) % sfigs.length;
+      sfigs[si].classList.add("on");
+      draw(sfigs[si].querySelector(".fig"));
+      sbtn[si].setAttribute("aria-current", "true");
+      void sbtn[si].offsetWidth;
+      if (!reduce) sbtn[si].classList.add("run");
+    }
+    sbtn.forEach(function (b, i) {
+      b.addEventListener("click", function () { go(i); });
+      b.addEventListener("animationend", function () { if (i === si) go(si + 1); });
+    });
+    show.addEventListener("mouseenter", function () { show.classList.add("paused"); });
+    show.addEventListener("mouseleave", function () { show.classList.remove("paused"); });
+    show.addEventListener("focusin", function () { show.classList.add("paused"); });
+    show.addEventListener("focusout", function () { show.classList.remove("paused"); });
+    setTimeout(function () { draw(sfigs[0].querySelector(".fig")); if (!reduce) sbtn[0].classList.add("run"); }, 150);
+  }
+
   /* home: le aree scorrono, la figura a sinistra cambia e si ridisegna */
   var stage = document.querySelectorAll(".stage-fig");
   var steps = document.querySelectorAll(".step");
