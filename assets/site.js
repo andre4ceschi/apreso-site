@@ -143,7 +143,6 @@
     stage.forEach(function (s, i) { if (i === 0) s.classList.add("on"); });
   }
 
-  /* home: mappa del Centro. Aree, temi e attività come rete; le linee tra aree sono coautori in comune. */
   function seeded(a) {
     return function () {
       a |= 0; a = a + 0x6D2B79F5 | 0;
@@ -152,6 +151,8 @@
       return ((t ^ t >>> 14) >>> 0) / 4294967296;
     };
   }
+  /* mappa del Centro: ogni area è un anello come nel marchio APRESO, con i suoi temi come cerchi sull'anello;
+     le linee curve uniscono temi di aree diverse che hanno coautori in comune */
   function initMap(map) {
     var cv = map.querySelector("canvas"), dataEl = map.querySelector("script");
     if (!cv || !dataEl || !cv.getContext) return;
@@ -159,177 +160,186 @@
     var data = JSON.parse(dataEl.textContent);
     var N = data.n, E = data.e, fixed = typeof data.f === "number" ? data.f : -1;
     var mini = map.classList.contains("ph-map");
-    var rand = seeded(7);
-    var W = 0, H = 0, S = 1, dpr = 1, ready = false, visible = true, running = true;
-    var hover = -1, auto = -1, autoT = 0, autoOrder = [], autoPos = 0, mouseIn = false;
+    var rand = seeded(11);
+    var RED = "#B20726", INK = "#404040";
+    /* centro di ciascun anello: fattore umano, politiche, risorse umane, strumenti, public engagement */
+    var AF = [[0.22, 0.28], [0.78, 0.27], [0.77, 0.73], [0.5, 0.5], [0.23, 0.74]];
+    var AFW = [[0.1, 0.42], [0.3, 0.58], [0.7, 0.58], [0.5, 0.42], [0.9, 0.42]];
+    var BASE = [94, 94, 94, 68, 88];
+    var DIR = [1, -1, 1, -1, -1];
+    var W = 0, H = 0, S = 1, dpr = 1, ready = false, visible = true, running = true, looping = false, started = false;
+    var hover = -1, auto = -1, autoT = 0, autoPos = 0, mouseIn = false;
     var t0 = performance.now(), last = t0;
-    /* posizione di ciascuna area nella figura: fattore umano, politiche, risorse umane, strumenti, public engagement */
-    var AF = [[0.27, 0.27], [0.74, 0.24], [0.73, 0.70], [0.49, 0.48], [0.25, 0.71]];
-    var adj = N.map(function () { return []; });
+    var groups = [], adj = N.map(function () { return []; });
     E.forEach(function (e) { adj[e[0]].push(e[1]); adj[e[1]].push(e[0]); });
     N.forEach(function (n, i) {
-      n.vx = 0; n.vy = 0; n.ph = rand() * 6.283; n.i = i;
-      if (n.k !== "a") autoOrder.push(i);
+      n.i = i;
+      if (!groups[n.g]) groups[n.g] = { hub: -1, kids: [] };
+      if (n.k === "a") groups[n.g].hub = i; else groups[n.g].kids.push(i);
     });
-    autoOrder.sort(function () { return rand() - 0.5; });
-    var groupRank = {};
-    N.forEach(function (n) { groupRank[n.g] = (groupRank[n.g] || 0); n.rank = groupRank[n.g]++; });
-    N.forEach(function (n) { n.born = n.g * 160 + (n.k === "a" ? 0 : 200 + n.rank * 55); });
-
-    function anchor(g) { return [W * AF[g][0], H * AF[g][1]]; }
-    function seed() {
-      N.forEach(function (n) {
-        var a = anchor(n.g);
-        var ang = (n.rank / 8) * 6.283 + n.g;
-        var r = n.k === "a" ? 0 : 70 * S;
-        n.x = a[0] + Math.cos(ang) * r;
-        n.y = a[1] + Math.sin(ang) * r;
+    var hubAngle = -2.45;
+    groups.forEach(function (gr, g) {
+      var m = gr.kids.length, span = 5.15, step = m ? span / m : 0;
+      gr.base = hubAngle + g * 0.37;
+      gr.kids.forEach(function (i, k) {
+        N[i].off = 0.62 + step * (k + 0.5) + (rand() - 0.5) * step * 0.3;
       });
-      for (var k = 0; k < 320; k++) step(0, true);
+      N[gr.hub].off = 0;
+      gr.end = m ? N[gr.kids[m - 1]].off : 0.6;
+    });
+    var autoOrder = N.filter(function (n) { return n.k === "t" && adj[n.i].length > 1; }).map(function (n) { return n.i; });
+    autoOrder.sort(function () { return rand() - 0.5; });
+
+    function radiusOf(n) {
+      var s = mini ? 0.7 : 1;
+      if (n.k === "a") return 9.5 * s;
+      if (n.k === "p") return 4.6 * s;
+      var w = n.w || 1;
+      return Math.min(n.k === "s" ? 15 : 12.5, 3 + (n.k === "s" ? 1.25 : 1.9) * Math.sqrt(w)) * s;
     }
-    function step(t, warm) {
-      var i, j, a, b, dx, dy, d2, d, f;
-      var rest = [84 * S, 320 * S, 200 * S], kk = [0.07, 0.0011, 0.003];
-      for (i = 0; i < N.length; i++) { N[i].fx = 0; N[i].fy = 0; }
-      for (i = 0; i < N.length; i++) {
-        a = N[i];
-        for (j = i + 1; j < N.length; j++) {
-          b = N[j];
-          dx = a.x - b.x; dy = a.y - b.y;
-          d2 = dx * dx + dy * dy;
-          if (d2 > 90000 * S * S) continue;
-          d2 = Math.max(d2, 36);
-          f = (a.k === "a" || b.k === "a" ? 1800 : 900) * S * S / (d2 * Math.sqrt(d2));
-          a.fx += dx * f; a.fy += dy * f; b.fx -= dx * f; b.fy -= dy * f;
-        }
-      }
-      for (i = 0; i < E.length; i++) {
-        a = N[E[i][0]]; b = N[E[i][1]];
-        dx = b.x - a.x; dy = b.y - a.y;
-        d = Math.sqrt(dx * dx + dy * dy) || 1;
-        f = kk[E[i][2]] * (d - rest[E[i][2]]) / d;
-        a.fx += dx * f; a.fy += dy * f; b.fx -= dx * f; b.fy -= dy * f;
-      }
-      for (i = 0; i < N.length; i++) {
-        a = N[i];
-        var an = anchor(a.g);
-        var ka = a.k === "a" ? 0.035 : 0.007;
-        a.fx += (an[0] - a.x) * ka; a.fy += (an[1] - a.y) * ka;
-        if (!warm && !reduce) {
-          a.fx += Math.sin(t * 0.00042 + a.ph) * 0.018 * S;
-          a.fy += Math.cos(t * 0.00037 + a.ph * 1.3) * 0.018 * S;
-        }
-        var pad = mini ? 14 : 26, padB = mini ? 16 : 24;
-        if (a.x < pad) a.fx += (pad - a.x) * 0.05;
-        if (a.x > W - pad) a.fx -= (a.x - W + pad) * 0.05;
-        if (a.y < pad) a.fy += (pad - a.y) * 0.05;
-        if (a.y > H - padB) a.fy -= (a.y - H + padB) * 0.05;
-        a.vx = (a.vx + a.fx) * 0.84; a.vy = (a.vy + a.fy) * 0.84;
-        a.x += a.vx; a.y += a.vy;
-      }
+    N.forEach(function (n) { n.r = radiusOf(n); });
+
+    function layout(t) {
+      var rot = reduce ? 0 : t * 0.000031;
+      groups.forEach(function (gr, g) {
+        var wide = W / H > 1.6;
+        var af = wide ? AFW : AF;
+        gr.cx = W * af[g][0]; gr.cy = H * af[g][1];
+        gr.R = wide ? Math.min(H * 0.3, W * 0.082) * (g === 3 ? 0.82 : 1) : BASE[g] * S;
+        gr.a0 = gr.base + DIR[g] * rot;
+        [gr.hub].concat(gr.kids).forEach(function (i) {
+          var n = N[i], a = gr.a0 + n.off;
+          n.a = a; n.x = gr.cx + Math.cos(a) * gr.R; n.y = gr.cy + Math.sin(a) * gr.R;
+        });
+      });
     }
     function resize() {
       var r = cv.getBoundingClientRect();
       if (!r.width || !r.height) return;
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      var oldW = W, oldH = H;
       W = r.width; H = r.height;
-      S = Math.max(mini || W < 600 ? 0.4 : 0.62, Math.min(1.15, Math.min(W / 760, H / 640)));
+      S = Math.max(mini ? 0.36 : 0.45, Math.min(1.2, Math.min(W / 760, H / 620)));
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (!ready) { seed(); ready = true; kick(); }
-      else if (oldW && oldH) { N.forEach(function (n) { n.x *= W / oldW; n.y *= H / oldH; }); }
+      if (!ready) { ready = true; kick(); }
       if (reduce) render(performance.now() + 99999);
     }
     function ease(x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); }
-    function label(n, text, weight, size, color) {
-      ctx.font = weight + " " + size + "px Montserrat, system-ui, sans-serif";
-      var w = ctx.measureText(text).width;
-      var compact = mini || W < 600, x, y, align;
-      if (compact) { align = "center"; x = n.x; y = n.y - (n.k === "a" ? 12 : 10); }
-      else if (n.g === 3 && n.k === "a") { align = "center"; x = n.x; y = n.y + 22; }
-      else {
-        y = n.y + 4;
-        if (n.x > W * 0.5) { align = "left"; x = n.x + 12; if (x + w > W - 6) { align = "right"; x = n.x - 12; } }
-        else { align = "right"; x = n.x - 12; if (x - w < 6) { align = "left"; x = n.x + 12; } }
-      }
-      if (align === "center") x = Math.max(6 + w / 2, Math.min(W - 6 - w / 2, x));
-      else if (align === "left") x = Math.max(6, Math.min(x, W - 6 - w));
-      else x = Math.min(W - 6, Math.max(x, 6 + w));
-      if (y < size + 2) y = n.y + size + 10;
-      ctx.textAlign = align;
-      ctx.lineJoin = "round";
-      ctx.lineWidth = 5; ctx.strokeStyle = "rgba(255,255,255,.92)";
-      ctx.strokeText(text, x, y);
-      ctx.fillStyle = color;
-      ctx.fillText(text, x, y);
+    function font(weight, size) { ctx.font = weight + " " + size + "px Montserrat, system-ui, sans-serif"; }
+    function halo(text, x, y, color) {
+      ctx.lineJoin = "round"; ctx.lineWidth = 5; ctx.strokeStyle = "rgba(255,255,255,.94)";
+      ctx.strokeText(text, x, y); ctx.fillStyle = color; ctx.fillText(text, x, y);
+    }
+    function wrap(text, max) {
+      var words = text.split(" "), lines = [], cur = "";
+      words.forEach(function (w) {
+        var t = cur ? cur + " " + w : w;
+        if (ctx.measureText(t).width > max && cur) { lines.push(cur); cur = w; } else cur = t;
+      });
+      if (cur) lines.push(cur);
+      return lines;
+    }
+    function areaLabel(gr, n, alpha) {
+      var size = mini ? 9.5 : (W < 520 ? 10.5 : 12.5);
+      font(600, size);
+      var lines = wrap(n.l, gr.R * 1.45);
+      var lh = size * 1.25, y = gr.cy - (lines.length - 1) * lh / 2 + size * 0.35;
+      ctx.textAlign = "center"; ctx.globalAlpha = alpha;
+      lines.forEach(function (ln, k) { halo(ln, gr.cx, y + k * lh, "#000"); });
+      ctx.globalAlpha = 1;
+    }
+    function nodeLabel(n, alpha) {
+      var gr = groups[n.g], size = mini || W < 520 ? 11 : 12.5;
+      font(mini ? 600 : 500, size);
+      var w = ctx.measureText(n.l).width;
+      var c = Math.cos(n.a), s = Math.sin(n.a), d = n.r + 9;
+      var x = n.x + c * d, y = n.y + s * d + size * 0.35, align = "center";
+      if (c > 0.35) align = "left"; else if (c < -0.35) align = "right";
+      if (align === "center") y += s > 0 ? size * 0.6 : -size * 0.4;
+      if (align === "left") x = Math.max(6, Math.min(x, W - 6 - w));
+      else if (align === "right") x = Math.min(W - 6, Math.max(x, 6 + w));
+      else x = Math.max(6 + w / 2, Math.min(W - 6 - w / 2, x));
+      y = Math.max(size + 2, Math.min(H - 4, y));
+      ctx.textAlign = align; ctx.globalAlpha = alpha;
+      halo(n.l, x, y, RED);
+      ctx.globalAlpha = 1;
     }
     function render(now) {
       var t = now - t0;
+      layout(t);
       var focus = hover >= 0 ? hover : fixed >= 0 ? fixed : auto;
       var strong = hover >= 0 || fixed >= 0;
       var near = {};
-      if (focus >= 0) { near[focus] = 1; adj[focus].forEach(function (j) { near[j] = 1; }); }
+      if (focus >= 0) { near[focus] = 1; adj[focus].forEach(function (j) { near[j] = 1; }); near[groups[N[focus].g].hub] = 1; }
       ctx.clearRect(0, 0, W, H);
       var i, e, a, b, p, al;
+      /* linee tra temi di aree diverse */
       for (i = 0; i < E.length; i++) {
-        e = E[i]; a = N[e[0]]; b = N[e[1]];
-        p = ease((t - Math.max(a.born, b.born) - 250) / 900);
+        e = E[i];
+        if (e[2] === 0) continue;
+        a = N[e[0]]; b = N[e[1]];
+        p = ease((t - 1500 - (a.g + b.g) * 90) / 1100);
         if (p <= 0) continue;
         var on = focus >= 0 && (e[0] === focus || e[1] === focus);
-        var dim = focus >= 0 && !on;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        if (e[2] === 0) ctx.lineTo(a.x + (b.x - a.x) * p, a.y + (b.y - a.y) * p);
+        var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, ox = mx - W / 2, oy = my - H / 2;
+        var ol = Math.sqrt(ox * ox + oy * oy) || 1, len = Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
+        var bend = (e[2] === 2 ? 0.05 : 0.08) * len;
+        var qx = mx + ox / ol * bend, qy = my + oy / ol * bend;
+        var q0x = a.x + (qx - a.x) * p, q0y = a.y + (qy - a.y) * p;
+        var q1x = qx + (b.x - qx) * p, q1y = qy + (b.y - qy) * p;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y);
+        ctx.quadraticCurveTo(q0x, q0y, q0x + (q1x - q0x) * p, q0y + (q1y - q0y) * p);
+        ctx.setLineDash(e[2] === 2 ? [3, 4] : []);
+        if (on) { ctx.strokeStyle = "rgba(178,7,38,.9)"; ctx.lineWidth = 1.5; }
         else {
-          var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, ox = mx - W / 2, oy = my - H / 2;
-          var ol = Math.sqrt(ox * ox + oy * oy) || 1, bend = 0.16 * Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
-          var qx = mx + ox / ol * bend, qy = my + oy / ol * bend;
-          var q0x = a.x + (qx - a.x) * p, q0y = a.y + (qy - a.y) * p;
-          var q1x = qx + (b.x - qx) * p, q1y = qy + (b.y - qy) * p;
-          ctx.quadraticCurveTo(q0x, q0y, q0x + (q1x - q0x) * p, q0y + (q1y - q0y) * p);
-        }
-        if (e[2] === 2) ctx.setLineDash([3, 4]); else ctx.setLineDash([]);
-        if (on) { ctx.strokeStyle = "rgba(178,7,38,.85)"; ctx.lineWidth = 1.4; }
-        else {
-          al = e[2] === 0 ? 0.34 : e[2] === 1 ? 0.2 : 0.3;
-          if (dim) al *= strong ? 0.4 : 0.75;
+          al = e[2] === 2 ? 0.28 : 0.2;
+          if (focus >= 0) al *= strong ? 0.35 : 0.7;
           ctx.strokeStyle = e[2] === 2 ? "rgba(178,7,38," + al + ")" : "rgba(64,64,64," + al + ")";
           ctx.lineWidth = 1;
         }
         ctx.stroke();
       }
       ctx.setLineDash([]);
+      /* anelli */
+      groups.forEach(function (gr, g) {
+        p = ease((t - g * 170) / 1000);
+        if (p <= 0) return;
+        var dimG = strong && focus >= 0 && N[focus].g !== g;
+        ctx.globalAlpha = dimG ? 0.4 : 1;
+        ctx.beginPath();
+        var from = gr.a0, to = gr.a0 + gr.end * p;
+        if (DIR[g] < 0) { ctx.arc(gr.cx, gr.cy, gr.R, from, to, false); } else { ctx.arc(gr.cx, gr.cy, gr.R, from, to, false); }
+        ctx.strokeStyle = RED; ctx.lineWidth = (mini ? 1.5 : 2.2) * Math.max(0.8, S); ctx.stroke();
+        ctx.globalAlpha = 1;
+      });
+      /* cerchi */
       for (i = 0; i < N.length; i++) {
         a = N[i];
-        p = ease((t - a.born) / 520);
+        var gr2 = groups[a.g];
+        p = ease((t - a.g * 170 - (a.off / Math.max(gr2.end, 0.1)) * 900 - 120) / 420);
+        if (a.k === "a") p = ease((t - a.g * 170) / 420);
         if (p <= 0) continue;
-        var dimN = strong && focus >= 0 && !near[i];
-        var r = (a.k === "a" ? 6.5 : 3.4) * (0.4 + 0.6 * p) * (i === focus ? 1.45 : 1);
-        ctx.globalAlpha = dimN ? 0.35 : 1;
+        var dimN = strong && focus >= 0 && !near[i] && a.g !== N[focus].g;
+        var r = a.r * (0.3 + 0.7 * p) * (i === focus ? 1.35 : 1);
+        ctx.globalAlpha = dimN ? 0.4 : 1;
+        ctx.beginPath(); ctx.arc(a.x, a.y, r + 2, 0, 6.2832); ctx.fillStyle = "#fff"; ctx.fill();
         ctx.beginPath(); ctx.arc(a.x, a.y, r, 0, 6.2832);
-        if (a.k === "a") { ctx.fillStyle = "#B20726"; ctx.fill(); }
-        else if (a.k === "p") { ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = i === focus ? "#B20726" : "#404040"; ctx.stroke(); }
-        else { ctx.fillStyle = i === focus ? "#B20726" : "#404040"; ctx.fill(); }
+        if (a.k === "p") { ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = RED; ctx.stroke(); }
+        else { ctx.fillStyle = i === focus ? "#000" : RED; ctx.fill(); }
         ctx.globalAlpha = 1;
       }
-      for (i = 0; i < N.length; i++) {
-        a = N[i];
-        if (a.k !== "a") continue;
-        p = ease((t - a.born - 200) / 600);
-        if (p <= 0) continue;
-        ctx.globalAlpha = p * (strong && focus >= 0 && !near[i] ? 0.5 : 1);
-        label(a, a.l, 600, mini || W < 520 ? 11 : 12.5, "#000");
-        ctx.globalAlpha = 1;
-      }
+      /* nomi delle aree dentro gli anelli */
+      groups.forEach(function (gr, g) {
+        p = ease((t - g * 170 - 500) / 600);
+        if (p <= 0) return;
+        var dimG = strong && focus >= 0 && N[focus].g !== g;
+        areaLabel(gr, N[gr.hub], p * (dimG ? 0.45 : 1));
+      });
       if (focus >= 0 && N[focus].k !== "a") {
-        var fa = strong ? ease((t - N[focus].born - 300) / 500) : Math.min(1, Math.min(autoT, 3400 - autoT) / 300);
-        ctx.globalAlpha = Math.max(0, fa);
-        label(N[focus], N[focus].l, mini ? 600 : 500, mini || W < 520 ? 11.5 : 12.5, "#B20726");
-        ctx.globalAlpha = 1;
+        var fa = strong ? ease((t - 1200) / 500) : Math.min(1, Math.min(autoT, 3600 - autoT) / 300);
+        nodeLabel(N[focus], Math.max(0, fa));
       }
     }
-    var looping = false, started = false;
     function kick() {
       if (looping || !started || !ready || !running || !visible || reduce) return;
       looping = true; last = performance.now();
@@ -338,20 +348,25 @@
     function frame(now) {
       looping = false;
       var dt = Math.min(64, now - last); last = now;
-      step(now - t0, false);
-      if (fixed < 0 && !mouseIn && now - t0 > 2600) {
+      if (fixed < 0 && !mouseIn && now - t0 > 3200 && autoOrder.length) {
         autoT += dt;
-        if (auto < 0 || autoT > 3400) { autoT = 0; auto = autoOrder[autoPos++ % autoOrder.length]; }
+        if (auto < 0 || autoT > 3600) { autoT = 0; auto = autoOrder[autoPos++ % autoOrder.length]; }
       }
       render(now);
       if (running && visible) { looping = true; requestAnimationFrame(frame); }
     }
     function pick(ev) {
       var r = cv.getBoundingClientRect();
-      var x = ev.clientX - r.left, y = ev.clientY - r.top, best = -1, bd = 16 * 16;
+      var x = ev.clientX - r.left, y = ev.clientY - r.top, best = -1, bd = 1e9;
       for (var i = 0; i < N.length; i++) {
-        var dx = N[i].x - x, dy = N[i].y - y, d = dx * dx + dy * dy;
-        if (d < bd) { bd = d; best = i; }
+        var dx = N[i].x - x, dy = N[i].y - y, d = Math.sqrt(dx * dx + dy * dy), lim = Math.max(11, N[i].r + 5);
+        if (d < lim && d < bd) { bd = d; best = i; }
+      }
+      if (best < 0) {
+        groups.forEach(function (gr) {
+          var dx = gr.cx - x, dy = gr.cy - y;
+          if (Math.sqrt(dx * dx + dy * dy) < gr.R * 0.62) best = gr.hub;
+        });
       }
       return best;
     }
@@ -373,20 +388,12 @@
     resize();
     if (!reduce) {
       if ("IntersectionObserver" in window) {
-        new IntersectionObserver(function (en) {
-          visible = en[0].isIntersecting;
-          kick();
-        }).observe(cv);
+        new IntersectionObserver(function (en) { visible = en[0].isIntersecting; kick(); }).observe(cv);
       }
-      document.addEventListener("visibilitychange", function () {
-        running = !document.hidden;
-        kick();
-      });
+      document.addEventListener("visibilitychange", function () { running = !document.hidden; kick(); });
       var start = function () {
         if (started) return;
-        started = true;
-        t0 = performance.now();
-        kick();
+        started = true; t0 = performance.now(); kick();
       };
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(start);
       setTimeout(start, 700);

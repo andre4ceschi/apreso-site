@@ -12,7 +12,7 @@
 
 :root{
   --red:#B20726;--red-dark:#8F0520;--rose:#F2D3D9;--graphite:#404040;--mid:#6E6E6E;--line:#D9D9D9;--mist:#EFEFEF;--band:#F6F6F6;--black:#000;
-  --wrap:1240px;--read:46rem;--head:76px;
+  --wrap:1240px;--read:46rem;--head:92px;
   --ease:cubic-bezier(.65,0,.35,1);
 }
 @view-transition{navigation:auto}
@@ -39,7 +39,7 @@ h1,h2,h3{color:var(--black);font-weight:600;line-height:1.18;letter-spacing:-.01
 .site-head{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.96);backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid transparent;transition:border-color .3s}
 .site-head.scrolled,.site-head.panel-open{border-bottom-color:var(--line)}
 .head-row{max-width:var(--wrap);margin:0 auto;padding:0 32px;height:var(--head);display:flex;align-items:center;justify-content:space-between;gap:28px}
-.brand img{width:256px}
+.brand img{width:360px}
 .nav-top{list-style:none;margin:0;padding:0;display:flex;align-items:center;gap:34px}
 .nav-link{position:relative;display:flex;align-items:center;gap:8px;font:inherit;font-size:15px;font-weight:500;color:var(--graphite);white-space:nowrap;padding:10px 0;background:none;border:0;cursor:pointer}
 .nav-link::after{content:"";position:absolute;left:0;right:0;bottom:3px;height:2px;background:var(--red);transform:scaleX(0);transform-origin:0 50%;transition:transform .35s var(--ease)}
@@ -314,7 +314,7 @@ h3.group{font-size:17px;color:var(--black);margin:40px 0 6px}
 @media (max-width:1180px){
   .nav-top{gap:24px}
   .nav-link{font-size:14.5px}
-  .brand img{width:220px}
+  .brand img{width:300px}
   .people{grid-template-columns:repeat(3,minmax(0,1fr))}
   .page-grid.has-nav{grid-template-columns:230px minmax(0,1fr);gap:48px}
   .foot-grid{grid-template-columns:1fr 1fr 1fr}
@@ -324,9 +324,9 @@ h3.group{font-size:17px;color:var(--black);margin:40px 0 6px}
 
 /* ---------------------------------------------------------------- schermi stretti */
 @media (max-width:960px){
-  :root{--head:64px}
+  :root{--head:72px}
   .wrap,.head-row{padding:0 22px}
-  .brand img{width:200px}
+  .brand img{width:250px}
   .menu-button{display:block;width:44px;height:44px;border:0;background:none;padding:10px;cursor:pointer}
   .mb-lines,.mb-lines::before,.mb-lines::after{display:block;width:24px;height:2px;background:var(--black);position:relative;transition:transform .3s var(--ease),background .2s}
   .mb-lines::before,.mb-lines::after{content:"";position:absolute;left:0}
@@ -352,7 +352,7 @@ h3.group{font-size:17px;color:var(--black);margin:40px 0 6px}
   .hero{grid-template-columns:1fr;padding:0;min-height:0}
   .hero-text{padding:40px 22px 8px}
   .hero-map{min-height:0;margin:8px 0 0}
-  .hero-map canvas{flex:none;height:400px}
+  .hero-map canvas{flex:none;height:440px}
   .hero-map figcaption{padding:10px 22px 0;max-width:none}
   .home-about{grid-template-columns:1fr;gap:0;padding-top:64px}
   .ha-body p{font-size:18px}
@@ -384,7 +384,7 @@ h3.group{font-size:17px;color:var(--black);margin:40px 0 6px}
 @media (max-width:520px){
   .people{grid-template-columns:1fr}
   .foot-grid{grid-template-columns:1fr}
-  .brand img{width:180px}
+  .brand img{width:215px}
   .rlist li{grid-template-columns:1fr;gap:2px}
   .prevnext{grid-template-columns:1fr}
   .pn-next{grid-column:1;text-align:left}
