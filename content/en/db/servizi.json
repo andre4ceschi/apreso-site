@@ -1,0 +1,129 @@
+[
+ [
+  "Clima e benessere",
+  1,
+  "Survey of organizational climate and well-being",
+  "How do our people experience their work, and where is it worth intervening?",
+  [
+   "Politiche organizzative"
+  ]
+ ],
+ [
+  "Clima e benessere",
+  2,
+  "Intervention research on psychosocial risks and work-related stress",
+  "Can the assessment of work-related stress tell us something useful, beyond compliance?",
+  [
+   "Politiche organizzative"
+  ]
+ ],
+ [
+  "Clima e benessere",
+  3,
+  "Longitudinal observatory on well-being and engagement",
+  "How do we change over time, and how do we compare with similar organizations?",
+  [
+   "Politiche organizzative"
+  ]
+ ],
+ [
+  "Competenze",
+  1,
+  "Competency models and role analysis",
+  "Which competencies are really needed, role by role?",
+  [
+   "Risorse umane"
+  ]
+ ],
+ [
+  "Competenze",
+  2,
+  "Evidence-based systems for selection and potential assessment",
+  "How do we choose the right people, in a fair and verifiable way?",
+  [
+   "Risorse umane"
+  ]
+ ],
+ [
+  "Interventi e politiche",
+  1,
+  "Impact evaluation of people policies",
+  "Do welfare, hybrid work and work-life balance measures work? For whom, and at what cost?",
+  [
+   "Politiche organizzative"
+  ]
+ ],
+ [
+  "Interventi e politiche",
+  2,
+  "Testing and evaluation of training interventions",
+  "Does the training we provide have effects on people's work?",
+  [
+   "Risorse umane"
+  ]
+ ],
+ [
+  "Interventi e politiche",
+  3,
+  "Research on inclusion, gender equality and neurodiversity",
+  "Are we really an inclusive organization, and for whom are we less so?",
+  [
+   "Politiche organizzative"
+  ]
+ ],
+ [
+  "Metodi e strumenti",
+  1,
+  "Development and validation of measurement tools",
+  "We need a tool built on our own reality, one that really measures what matters to us.",
+  [
+   "Strumenti e metodi"
+  ]
+ ],
+ [
+  "Metodi e strumenti",
+  2,
+  "Rapid evidence review for HR decisions",
+  "What does research say about a choice we have to make?",
+  [
+   "Strumenti e metodi"
+  ]
+ ],
+ [
+  "Metodi e strumenti",
+  3,
+  "Theses and doctoral research in companies",
+  "Can we study a topic that concerns us together with the university?",
+  [
+   "Strumenti e metodi"
+  ]
+ ],
+ [
+  "Tecnologie e fattore umano",
+  1,
+  "Study on the introduction of artificial intelligence at work",
+  "What changes for people when artificial intelligence arrives?",
+  [
+   "Fattore umano e IA"
+  ]
+ ],
+ [
+  "Tecnologie e fattore umano",
+  2,
+  "Predictive study on turnover, absences and retention",
+  "Who is at risk of leaving us, and for what reasons?",
+  [
+   "Risorse umane",
+   "Fattore umano e IA"
+  ]
+ ],
+ [
+  "Tecnologie e fattore umano",
+  3,
+  "Research on human factors and safety culture",
+  "Why do errors and incidents occur at critical moments?",
+  [
+   "Fattore umano e IA"
+  ]
+ ]
+]
