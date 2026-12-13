@@ -259,28 +259,32 @@ def details(summary_html, body_html, cls="item"):
             % (cls, summary_html, body_html))
 
 
+def articoli_rows(domini):
+    return [r for r in load_db("articoli") if r[0] in domini and r[2] and r[2].count(",") >= 1]
+
+
 def render_articoli(cfg, here):
-    rows = [r for r in load_db("articoli") if r[0] in cfg["domini"] and r[2] and r[2].count(",") >= 1]
+    rows = articoli_rows(cfg["domini"])
     rows.sort(key=lambda r: -(r[1] or 0))
     if not rows:
         return ""
+    years = {}
+    for r in rows:
+        years.setdefault(r[1], []).append(r)
     out = ['<section class="pubs"><h2>Prodotti di ricerca</h2>',
-           '<p class="note">%d contributi, dal più recente.</p>' % len(rows)]
-    year = None
-    for d, y, text, doi in rows:
-        if y != year:
-            if year is not None:
-                out.append("</ol>")
-            out.append('<h3 class="year">%s</h3><ol class="publist">' % esc(y))
-            year = y
-        url, label = doi_link(doi)
-        tail = ""
-        if url and url not in text:
-            tail = ' <a class="doi" href="%s" rel="noopener" target="_blank">%s</a>' % (attr(url), label)
-        elif label and not url:
-            tail = ' <span class="isbn">%s</span>' % esc(label)
-        out.append("<li>%s%s</li>" % (inline(text, here), tail))
-    out.append("</ol></section>")
+           '<p class="note">%d contributi pubblicati o presentati tra il %s e il %s.</p>' % (len(rows), min(years), max(years))]
+    for y in sorted(years, reverse=True):
+        items = []
+        for d, yy, text, doi in years[y]:
+            url, label = doi_link(doi)
+            tail = ""
+            if url and url not in text:
+                tail = ' <a class="doi" href="%s" rel="noopener" target="_blank">%s</a>' % (attr(url), label)
+            elif label and not url:
+                tail = ' <span class="isbn">%s</span>' % esc(label)
+            items.append("<li>%s%s</li>" % (inline(text, here), tail))
+        out.append('<div class="year-block"><h3 class="year">%s</h3><ol class="publist">%s</ol></div>' % (esc(y), "".join(items)))
+    out.append("</section>")
     return "\n".join(out)
 
 
@@ -319,9 +323,9 @@ def render_progetti(cfg, here):
     out = ['<div class="items">']
     for name, call, year, field, abstract in rows:
         title = call or name
-        meta = " · ".join(str(x) for x in (year, field) if x)
+        meta = "".join('<span>%s</span>' % esc(x) for x in (year, field) if x)
         body = "<p>%s</p>" % esc(abstract) if abstract else '<p class="note">Descrizione in preparazione.</p>'
-        out.append(details('<span class="it-title">%s</span><span class="it-meta">%s</span>' % (esc(title), esc(meta)), body))
+        out.append(details('<span class="it-title">%s</span><span class="it-meta">%s</span>' % (esc(title), meta), body))
     out.append("</div>")
     return "\n".join(out)
 
@@ -333,8 +337,8 @@ def render_corsi(cfg, here):
     for r in rows:
         name, title, anno, abstract = r[0], r[1], r[2], r[3]
         tipo = tipi.get(r[4], r[4]) if len(r) > 4 else ""
-        meta = " · ".join(x for x in (anno, tipo) if x)
-        out.append(details('<span class="it-title">%s</span><span class="it-meta">%s</span>' % (esc(title or name), esc(meta)),
+        meta = "".join('<span>%s</span>' % esc(x) for x in (anno, tipo) if x)
+        out.append(details('<span class="it-title">%s</span><span class="it-meta">%s</span>' % (esc(title or name), meta),
                            "<p>%s</p>" % esc(abstract)))
     out.append("</div>")
     return "\n".join(out)
@@ -434,13 +438,13 @@ def render_db(db_id, here):
 
 # ---------------------------------------------------------------- pagine
 
-def render_index(pages, here, cls="cards"):
+def render_index(pages, here, cls="themes"):
     out = ['<ul class="%s">' % cls]
     for pid, title in pages:
         page = BY_ID.get(pid)
         if not page:
             continue
-        out.append('<li><a href="%s"><span class="card-title">%s</span><span class="card-text">%s</span></a></li>'
+        out.append('<li><a href="%s"><span class="th-title">%s</span><span class="th-text">%s</span></a></li>'
                    % (attr(rel(here, page["slug"])), esc(page["title"]), esc(first_text(page))))
     out.append("</ul>")
     return "\n".join(out)
@@ -453,7 +457,7 @@ def render_blocks(blocks, here, skip_buttons=True):
         if pending:
             pg = BY_SLUG.get(here, {})
             if pg.get("kind") == "area":
-                out.append('<h2 class="index-title">%s</h2>' % ("Attività" if here == "public-engagement" else "Temi di ricerca"))
+                out.append('<h2 class="index-title">%s</h2>' % ("Le attività" if here == "public-engagement" else "Temi di ricerca"))
             out.append(render_index(list(pending), here))
             pending.clear()
 
@@ -506,8 +510,7 @@ def breadcrumb(page):
     if page.get("parent"):
         par = BY_SLUG[page["parent"]]
         parts.append('<a href="%s">%s</a>' % (rel(here, par["slug"]), esc(par["title"])))
-    parts.append('<span aria-current="page">%s</span>' % esc(page["title"]))
-    return '<nav class="crumbs" aria-label="Percorso">%s</nav>' % ' <span class="sep">/</span> '.join(parts)
+    return '<nav class="crumbs" aria-label="Percorso">%s</nav>' % '<span class="sep" aria-hidden="true">/</span>'.join(parts)
 
 
 def siblings(page):
@@ -523,24 +526,82 @@ def siblings(page):
             items.append('<li class="current"><span>%s</span></li>' % esc(p["title"]))
         else:
             items.append('<li><a href="%s">%s</a></li>' % (rel(here, p["slug"]), esc(p["title"])))
-    return ('<aside class="siblings"><h2>Nella stessa area: <a href="%s">%s</a></h2><ul>%s</ul></aside>'
+    return ('<aside class="siblings"><p class="sib-head">Altri temi di <a href="%s">%s</a></p><ul>%s</ul></aside>'
             % (rel(here, par["slug"]), esc(par["title"]), "".join(items)))
 
 
-def svg_inline(name):
+def svg_inline(name, cls="fig"):
     svg = open(os.path.join(ROOT, "assets", "slides", name), encoding="utf-8").read()
+    svg = re.sub(r'<rect width="1600" height="720" fill="#FFFFFF"/>', "", svg, count=1)
     svg = re.sub(r'<svg ([^>]*?)width="1600" height="720"', r'<svg \1', svg, count=1)
-    return svg.replace("<svg ", '<svg role="img" aria-hidden="true" focusable="false" preserveAspectRatio="xMidYMid meet" ', 1)
+    svg = svg.replace('viewBox="0 0 1600 720"', 'viewBox="130 40 1340 650"', 1)
+    k = [0]
+
+    def tag(m):
+        el, attrs = m.group(1), m.group(2)
+        k[0] += 1
+        fill = re.search(r'fill="([^"]+)"', attrs)
+        stroke = re.search(r'stroke="([^"]+)"', attrs)
+        fillv = fill.group(1).upper() if fill else ("#000" if el != "line" else "NONE")
+        if el == "text":
+            c = "t"
+        elif stroke and stroke.group(1) != "none" and fillv in ("NONE", "#FFFFFF", "#FFF"):
+            c = "d"
+        else:
+            c = "f"
+        return '<%s class="%s" style="--k:%d"%s' % (el, c, k[0], attrs)
+
+    svg = re.sub(r"<(line|path|polyline|polygon|circle|rect|ellipse|text)(\s[^>]*)", tag, svg)
+    return svg.replace("<svg ", '<svg class="%s" aria-hidden="true" focusable="false" preserveAspectRatio="xMidYMid meet" ' % cls, 1)
+
+
+AREA_FIG = {slug: svg for svg, label, slug in SITE["slides"]}
+CAPTIONS = SITE.get("captions", {})
+HOME_ORDER = ["human-factor-analysis", "organizational-policies-studies", "research-on-hr-functions", "tools", "public-engagement"]
+
+
+def area_children(slug):
+    return [BY_ID[b[1]] for b in flatten(page_blocks(BY_SLUG[slug])) if b[0] == "page" and b[1] in BY_ID]
+
+
+def area_domini(slug):
+    dom = set()
+    for child in area_children(slug):
+        for b in flatten(page_blocks(child)):
+            if b[0] == "db" and DBMAP.get(b[1], {}).get("kind") == "articoli":
+                dom.update(DBMAP[b[1]]["domini"])
+    return dom
+
+
+def area_fact(slug):
+    if slug == "public-engagement":
+        n = sum(len(load_db(x)) for x in ("progetti-europei", "progetti-nazionali", "progetti-regionali"))
+        return "%d progetti di ricerca e innovazione europei, nazionali e regionali, %d moduli editoriali e %d eventi" % (
+            n, len(load_db("moduli")), len(load_db("eventi")))
+    if slug == "tools":
+        return "%d strumenti di misura e di intervento, con le indicazioni per citarli" % len(load_db("strumenti"))
+    rows = articoli_rows(area_domini(slug))
+    years = [r[1] for r in rows if r[1]]
+    return "%d contributi scientifici dal %d a oggi" % (len(rows), min(years))
+
+
+def lead_text(page, sentences=2, limit=380):
+    for b in flatten(page_blocks(page)):
+        if b[0] == "p":
+            parts = re.split(r"(?<=[.?!])\s+", plain(b[1]))
+            out = parts[0]
+            for p in parts[1:sentences]:
+                if len(out) + len(p) + 1 > limit:
+                    break
+                out += " " + p
+            return out if len(out) <= limit + 120 else out[:limit].rsplit(" ", 1)[0] + "…"
+    return ""
 
 
 def render_home(page):
     here = ""
     blocks = page_blocks(page)
     intro = next(b for b in blocks if b[0] == "p")
-    slides = []
-    for i, (svg, label, slug) in enumerate(SITE["slides"]):
-        slides.append('<a class="slide" href="%s" style="--i:%d">%s<span class="slide-label">%s</span></a>'
-                      % (rel(here, slug), i, svg_inline(svg), esc(label)))
     people, rest, mode = [], [], None
     for b in blocks:
         if b is intro:
@@ -564,22 +625,76 @@ def render_home(page):
                         groups[-1][1].append(cur)
                     elif cb[0] == "p" and cur is not None and not cur[1]:
                         cur[1] = esc(plain(cb[1]))
-    html_people = []
-    for gtitle, members in groups:
-        html_people.append('<div class="group"><h3>%s</h3><ul class="people">%s</ul></div>' % (
-            esc(gtitle), "".join('<li><span class="person">%s</span><span class="role">%s</span></li>' % (n, r) for n, r in members)))
+    html_people = "".join('<div class="group"><h3>%s</h3><ul class="people">%s</ul></div>' % (
+        esc(t), "".join('<li><span class="person">%s</span><span class="role">%s</span></li>' % (n, r) for n, r in m))
+        for t, m in groups)
+
+    # aree raccontate con lo scorrimento
+    figs, steps = [], []
+    for i, slug in enumerate(HOME_ORDER):
+        pg = BY_SLUG[slug]
+        fig = svg_inline(AREA_FIG[slug])
+        cap = CAPTIONS.get(slug, "")
+        figs.append('<figure class="stage-fig" data-i="%d">%s<figcaption>%s</figcaption></figure>' % (i, fig, esc(cap)))
+        themes = "".join('<li><a href="%s">%s</a></li>' % (rel(here, c["slug"]), esc(c["title"])) for c in area_children(slug))
+        steps.append(
+            '<article class="step" data-i="%d" id="area-%s">'
+            '<div class="step-fig">%s</div>'
+            '<h3><a href="%s">%s</a></h3>'
+            '<p class="step-text">%s</p>'
+            '<p class="step-fact">%s</p>'
+            '%s'
+            '<a class="more" href="%s">Entra nell\'area</a>'
+            '</article>' % (i, slug, svg_inline(AREA_FIG[slug], "fig fig-inline"), rel(here, slug), esc(pg["title"]),
+                            esc(lead_text(pg)), esc(area_fact(slug)),
+                            ('<ul class="step-themes">%s</ul>' % themes) if themes else "", rel(here, slug)))
+
+    # domande delle organizzazioni
+    questions = [r[3] for r in sorted(load_db("servizi"), key=lambda r: (r[1], r[0]))]
+    ra = BY_ID["1c039ba1644b8153b688f7d29a1b06c3"]
+    qhtml = "".join('<li%s>%s</li>' % (' class="on"' if i == 0 else "", esc(q)) for i, q in enumerate(questions))
+
+    # pubblicazioni recenti ed eventi
+    recent = [r for r in sorted(load_db("articoli"), key=lambda r: -(r[1] or 0)) if r[3] and r[2].count(",") >= 1][:5]
+    pubs = []
+    for d, y, text, doi in recent:
+        url, label = doi_link(doi)
+        pubs.append('<li><span class="r-year">%s</span><span class="r-text">%s</span>%s</li>' % (
+            esc(y), esc(text), (' <a class="doi" href="%s" rel="noopener" target="_blank">%s</a>' % (attr(url), label)) if url else ""))
+    ev = []
+    ev_page = BY_ID["21c39ba1644b807696a8e2d1b2e99d9a"]
+    for name, nome, data, abstract in load_db("eventi")[:4]:
+        ev.append('<li><span class="r-year">%s</span><span class="r-text">%s</span></li>' % (esc(fmt_date(data)), esc(nome or name)))
+
     embed = next((b for b in rest if b[0] == "embed"), None)
-    areas = [(b[1], b[2]) for b in rest if b[0] == "page" and BY_ID.get(b[1], {}).get("kind") == "area"]
     body = [
-        '<h1 class="visually-hidden">APRESO, Centro di Ricerca e Innovazione dell\'Università degli Studi di Verona</h1>',
-        '<section class="hero" aria-label="Aree del Centro"><div class="wrap"><div class="slides">%s</div></div></section>' % "".join(slides),
-        '<section class="band"><div class="wrap narrow"><p>%s</p></div></section>' % inline(intro[1], here),
-        '<section class="wrap areas"><h2>Aree e attività</h2>%s</section>' % render_index(areas, here, "cards cards-5"),
-        '<section class="wrap composition"><h2>Composizione del Centro</h2><div class="groups">%s</div></section>' % "".join(html_people),
+        '<section class="hero">'
+        '<div class="hero-text">'
+        '<h1>Misurare con precisione per innovare in modo responsabile</h1>'
+        '<p class="hero-lead">APRESO è il Centro di Ricerca e Innovazione dell\'Università degli Studi di Verona sul lavoro, '
+        'sulle organizzazioni e sulle trasformazioni che le nuove tecnologie portano nei contesti professionali.</p>'
+        '<p class="hero-links"><a href="#aree">Le aree di ricerca</a><a href="%s">Lavorare con il Centro</a></p>'
+        '</div>'
+        '<div class="hero-viz"><canvas id="net" aria-hidden="true"></canvas>'
+        '<p class="viz-note">Una rete di persone e relazioni: la lente rende visibile ciò che si misura.</p></div>'
+        '</section>' % rel(here, ra["slug"]),
+        '<section class="about wrap"><p class="about-text">%s</p></section>' % inline(intro[1], here),
+        '<section class="areas wrap" id="aree"><h2 class="sec-title">Aree di ricerca e attività</h2>'
+        '<div class="scrolly"><div class="stage" aria-hidden="true">%s</div><div class="steps">%s</div></div></section>'
+        % ("".join(figs), "".join(steps)),
+        '<section class="questions"><div class="wrap q-wrap">'
+        '<p class="q-kicker">Le domande da cui partono le collaborazioni con aziende, enti pubblici e terzo settore</p>'
+        '<ul class="q-list" aria-live="polite">%s</ul>'
+        '<a class="q-link" href="%s">Ricerca applicata in collaborazione</a></div></section>'
+        % (qhtml, rel(here, ra["slug"])),
+        '<section class="recent wrap"><div class="recent-col"><h2 class="sec-title">Pubblicazioni recenti</h2><ol class="rlist">%s</ol></div>'
+        '<div class="recent-col"><h2 class="sec-title">Eventi</h2><ol class="rlist">%s</ol><a class="more" href="%s">Tutti gli eventi</a></div></section>'
+        % ("".join(pubs), "".join(ev), rel(here, ev_page["slug"])),
+        '<section class="composition wrap"><h2 class="sec-title">Composizione del Centro</h2><div class="groups">%s</div></section>' % html_people,
     ]
     if embed:
-        body.append('<section class="band band-news"><div class="wrap narrow"><h2>Newsletter</h2>'
-                    '<p>Per ricevere notizie su eventi, progetti e pubblicazioni del Centro.</p>%s</div></section>'
+        body.append('<section class="news"><div class="wrap news-wrap"><div><h2>Newsletter</h2>'
+                    '<p>Eventi, progetti e pubblicazioni del Centro, qualche volta l\'anno.</p></div>%s</div></section>'
                     % render_embed(embed[1]))
     return "\n".join(body)
 
@@ -593,14 +708,24 @@ def render_page(page):
     if kind == "link":
         return ('<div class="wrap linkpage"><img class="link-logo" src="%s" alt="APRESO e Università degli Studi di Verona" width="480" height="75">%s</div>'
                 % (asset(here, "assets/logo.png"), render_blocks(blocks, here)))
-    parts = ['<div class="wrap">', breadcrumb(page), '<header class="page-head"><h1>%s</h1></header>' % esc(page["title"])]
+    area = here.split("/")[0]
+    fig = ""
+    if area in AREA_FIG and kind in ("area", "sub"):
+        fig = '<div class="head-fig">%s</div>' % svg_inline(AREA_FIG[area])
+    head = ('<header class="page-head%s"><div class="head-text">%s<h1>%s</h1></div>%s</header>'
+            % (" has-fig" if fig else "", breadcrumb(page), esc(page["title"]), fig))
     content = render_blocks(blocks, here)
-    if kind == "sub" and not content.startswith('<div class="lead">'):
+    if kind != "area" and not content.startswith('<div class="lead">'):
         content = re.sub(r"^<p>", '<p class="lead-p">', content, count=1)
-    parts.append('<div class="content">%s</div>' % content)
+    aside = ""
     if kind == "sub" and page.get("parent"):
-        parts.append(siblings(page))
-    parts.append("</div>")
+        aside = siblings(page)
+    elif kind == "area" and here in AREA_FIG:
+        aside = ('<aside class="siblings area-aside"><p class="area-fact">%s</p><p class="area-cap">%s</p></aside>'
+                 % (esc(area_fact(here)), esc(CAPTIONS.get(here, ""))))
+    parts = ['<div class="wrap">', head,
+             '<div class="page-body%s"><div class="content">%s</div>%s</div>' % (" with-aside" if aside else "", content, aside),
+             "</div>"]
     return "\n".join(parts)
 
 
@@ -622,48 +747,53 @@ def layout(page, body):
         cur = ' aria-current="page"' if top == slug else ""
         nav.append('<li><a href="%s"%s>%s</a></li>' % (rel(here, slug), cur, esc(label)))
     f = SITE["footer"]
-    social = " · ".join('<a href="%s" rel="noopener" target="_blank">%s</a>' % (attr(u), esc(n)) for n, u in f["social"])
+    social = "".join('<li><a href="%s" rel="noopener" target="_blank">%s</a></li>' % (attr(u), esc(n)) for n, u in f["social"])
     year = date.today().year
+    desc = description(page)
     return f"""<!DOCTYPE html>
 <html lang="it">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(title)}</title>
-<meta name="description" content="{attr(description(page))}">
+<meta name="description" content="{attr(desc)}">
 <link rel="canonical" href="{attr(canonical)}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="APRESO">
 <meta property="og:title" content="{attr(title)}">
-<meta property="og:description" content="{attr(description(page))}">
+<meta property="og:description" content="{attr(desc)}">
 <meta property="og:url" content="{attr(canonical)}">
 <meta property="og:image" content="{SITE['base_url']}/assets/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#B20726">
 <link rel="icon" href="{a('assets/favicon.png')}" type="image/png">
 <link rel="apple-touch-icon" href="{a('assets/apple-touch-icon.png')}">
 <link rel="preload" href="{a('assets/fonts/montserrat-latin-400-normal.woff2')}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{a('assets/fonts/montserrat-latin-600-normal.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{a('assets/style.css')}">
+<script src="{a('assets/site.js')}" defer></script>
 </head>
 <body class="k-{page.get('kind', 'sub')}">
 <a class="skip" href="#main">Vai al contenuto</a>
+<div class="progress" aria-hidden="true"></div>
 <header class="site-head">
-<div class="wrap head-row">
+<div class="head-row">
 <a class="brand" href="{rel(here, '')}"><img src="{a('assets/logo.png')}" alt="APRESO, Università degli Studi di Verona" width="320" height="50"></a>
-<input type="checkbox" id="menu-toggle" class="menu-toggle" aria-label="Apri il menu">
-<label for="menu-toggle" class="menu-button" aria-hidden="true"><span></span><span></span><span></span></label>
-<nav class="site-nav" aria-label="Menu principale"><ul>{''.join(nav)}</ul></nav>
+<button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav"><span class="mb-lines" aria-hidden="true"></span><span class="visually-hidden">Menu</span></button>
+<nav class="site-nav" id="site-nav" aria-label="Menu principale"><ul>{''.join(nav)}</ul></nav>
 </div>
 </header>
 <main id="main">
 {body}
 </main>
 <footer class="site-foot">
-<div class="wrap foot-grid">
-<div><h2>Dove siamo</h2><p><a href="{attr(f['address'][2])}" rel="noopener" target="_blank">{esc(f['address'][0])}<br>{esc(f['address'][1])}</a></p></div>
-<div><h2>Contatti</h2><p><a href="mailto:{attr(f['email'])}">{esc(f['email'])}</a></p></div>
-<div><h2>Social</h2><p>{social}</p></div>
+<div class="foot-grid">
+<div class="foot-id"><p class="foot-name">Centro di Ricerca APRESO</p><p>Applied Research in Society and Organizations<br>Dipartimento di Scienze Umane, Università degli Studi di Verona</p></div>
+<div><p class="foot-label">Dove siamo</p><p><a href="{attr(f['address'][2])}" rel="noopener" target="_blank">{esc(f['address'][1])}</a></p></div>
+<div><p class="foot-label">Contatti</p><p><a href="mailto:{attr(f['email'])}">{esc(f['email'])}</a></p></div>
+<div><p class="foot-label">Social</p><ul class="foot-social">{social}</ul></div>
 </div>
-<div class="wrap foot-bottom"><span>© {year} Centro di Ricerca APRESO, Dipartimento di Scienze Umane, Università degli Studi di Verona</span><a href="{rel(here, 'privacy-policy')}">Privacy policy</a></div>
+<div class="foot-bottom"><span>© {year} Centro di Ricerca APRESO, Università degli Studi di Verona</span><a href="{rel(here, 'privacy-policy')}">Privacy policy</a></div>
 </footer>
 </body>
 </html>
