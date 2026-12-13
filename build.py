@@ -785,7 +785,7 @@ def breadcrumb(page):
     parts = ['<a href="%s">⟦Home⟧</a>' % rel(here, "")]
     sec = section_of(here)
     if sec == "ricerca":
-        parts.append('<a href="%s#ricerca">⟦Ricerca⟧</a>' % rel(here, ""))
+        parts.append('<span>⟦Ricerca⟧</span>')
     if page.get("parent"):
         par = BY_SLUG[page["parent"]]
         parts.append('<a href="%s">%s</a>' % (rel(here, par["slug"]), esc(par["title"])))
@@ -884,58 +884,8 @@ def recent_pubs(n=5):
 
 
 def render_home(page, here=""):
-    intro, html_people, embed = home_parts(page, here)
-    ss = sentences(intro[1])
-    about = plain(ss[1]) if len(ss) > 1 else plain(ss[0])
-
-    # ricerca: le aree scorrono, la tavola a sinistra si ridisegna
-    figs, steps = [], []
-    for i, slug in enumerate(RESEARCH):
-        pg = BY_SLUG[slug]
-        figs.append('<figure class="stage-fig" data-i="%d">%s<figcaption>%s</figcaption></figure>'
-                    % (i, svg_inline(AREA_FIG[slug]), esc(T(CAPTIONS.get(slug, "")))))
-        kids = area_children(slug)
-        themes = "".join('<li><a href="%s">%s</a></li>' % (rel(here, c["slug"]), esc(c["title"])) for c in kids)
-        steps.append(
-            '<article class="step" data-i="%d" id="area-%s">'
-            '<div class="step-fig">%s</div>'
-            '<h3><a href="%s">%s</a></h3>'
-            '<p class="step-text">%s</p>%s'
-            '<a class="more" href="%s">⟦Pagina dell\'area⟧</a>'
-            '</article>' % (i, slug, svg_inline(AREA_FIG[slug], "fig fig-inline"), rel(here, slug), esc(pg["title"]),
-                            esc(lead_text(pg)), ('<ul class="step-themes">%s</ul>' % themes) if themes else "", rel(here, slug)))
-
-    pe = BY_SLUG[PE]
-    recent = []
-    for d, y, text, doi in recent_pubs():
-        url, label = doi_link(doi)
-        recent.append('<li><span class="r-year">%s</span><span class="r-text">%s%s</span></li>' % (
-            esc(y), esc(text), (' <a class="doi" href="%s" rel="noopener" target="_blank">%s</a>' % (attr(url), label)) if url else ""))
-    ev_page = BY_ID["21c39ba1644b807696a8e2d1b2e99d9a"]
-    ev = ['<li><span class="r-year">%s</span><span class="r-text">%s</span></li>' % (esc(fmt_date(data)), esc(nome or name))
-          for name, nome, data, abstract in load_db("eventi")[:4]]
-
-    body = [
-        hero_html(here),
-        '<section class="home-about wrap"><h2 class="sec-title">⟦Il Centro⟧</h2><div class="ha-body"><p>%s</p>'
-        '<a class="more" href="%s">⟦Presentazione, composizione e sede⟧</a></div></section>' % (esc(about), rel(here, "centro")),
-        '<section class="areas wrap" id="ricerca"><h2 class="sec-title">⟦Aree di ricerca⟧</h2>'
-        '<div class="scrolly"><div class="stage" aria-hidden="true">%s</div><div class="steps">%s</div></div></section>'
-        % ("".join(figs), "".join(steps)),
-        '<section class="home-pe" id="public-engagement"><div class="wrap hp-grid"><div class="hp-text">'
-        '<h2 class="sec-title">Public Engagement</h2><p class="hp-lead">%s</p>%s<a class="more" href="%s">⟦Pagina del Public Engagement⟧</a></div>'
-        '<div class="hp-fig">%s</div></div></section>'
-        % (esc(lead_text(pe, 1)), pe_index(here), rel(here, PE), plate(PE, "plate on-view")),
-        '<section class="recent wrap"><div class="recent-col"><h2 class="sec-title">⟦Pubblicazioni recenti⟧</h2><ol class="rlist">%s</ol>'
-        '<a class="more" href="%s">⟦Tutte le pubblicazioni⟧</a></div>'
-        '<div class="recent-col"><h2 class="sec-title">⟦Eventi⟧</h2><ol class="rlist">%s</ol><a class="more" href="%s">⟦Tutti gli eventi⟧</a></div></section>'
-        % ("".join(recent), rel(here, "pubblicazioni"), "".join(ev), rel(here, ev_page["slug"])),
-    ]
-    if embed:
-        body.append('<section class="news"><div class="wrap news-wrap"><div><h2>Newsletter</h2>'
-                    '<p>⟦Notizie su eventi, progetti e pubblicazioni del Centro.⟧</p></div>%s</div></section>'
-                    % render_embed(embed[1]))
-    return "\n".join(body)
+    """La home è la pagina del Centro, con la rete animata a destra in apertura."""
+    return hero_html(here) + centro_body(here)
 
 
 def hero_html(here):
@@ -952,16 +902,13 @@ def hero_html(here):
 
 # ---------------------------------------------------------------- pagine generate: il Centro e le pubblicazioni
 
-def render_centro(page):
-    here = page["slug"]
+def centro_body(here):
     home = BY_SLUG[""]
     intro, html_people, embed = home_parts(home, here)
     ss = sentences(intro[1])
     f = SITE["footer"]
-    head = ('<header class="page-head"><div class="wrap ph-grid"><div class="ph-text">%s<h1>⟦Il Centro⟧</h1><p class="ph-lead">%s</p></div></div></header>'
-            % (breadcrumb(page), inline(ss[0], here)))
-    body = ('<div class="wrap centro">'
-            '<section class="c-sec"><h2 class="sec-title">⟦Presentazione⟧</h2><div class="c-text"><p>%s</p></div></section>'
+    return ('<div class="wrap centro">'
+            '<section class="c-sec" id="presentazione"><h2 class="sec-title">⟦Presentazione⟧</h2><div class="c-text"><p>%s</p></div></section>'
             '<section class="c-sec" id="composizione"><h2 class="sec-title">⟦Composizione del Centro⟧</h2><div class="groups">%s</div></section>'
             '<section class="c-sec" id="sede"><h2 class="sec-title">⟦Sede e contatti⟧</h2><div class="c-contacts">'
             '<div><p class="c-label">⟦Sede⟧</p><p>%s<br><a href="%s" rel="noopener" target="_blank">%s</a></p></div>'
@@ -970,7 +917,11 @@ def render_centro(page):
             '</div>' % (inline(" ".join(ss[1:]), here), html_people, esc(T(f["address"][0])), attr(f["address"][2]), esc(f["address"][1]),
                         attr(f["email"]), esc(f["email"]),
                         "<br>".join('<a href="%s" rel="noopener" target="_blank">%s</a>' % (attr(u), esc(n)) for n, u in f["social"])))
-    return head + body
+
+
+def render_centro(page):
+    """Vecchio indirizzo /centro/: rimanda alla home, che ora è la pagina del Centro."""
+    return ""
 
 
 def render_pubblicazioni(page):
@@ -1110,7 +1061,7 @@ def site_nav(here):
                 '<div class="panel" id="panel-%s">%s</div></li>' % (cur, key, esc(label), key, inner))
 
     return ('<nav class="site-nav" id="site-nav" aria-label="⟦Menu principale⟧"><ul class="nav-top">%s%s%s%s</ul></nav>'
-            % (link("⟦Il Centro⟧", "centro"), panel("⟦Ricerca⟧", "ricerca", mega_ricerca(here)),
+            % (link("⟦Il Centro⟧", ""), panel("⟦Ricerca⟧", "ricerca", mega_ricerca(here)),
                panel("Public Engagement", PE, mega_pe(here)), link("⟦Pubblicazioni⟧", "pubblicazioni")))
 
 
@@ -1135,7 +1086,7 @@ def site_foot(here):
             '</div><div class="foot-bottom"><span>© %d ⟦Centro di Ricerca APRESO, Università degli Studi di Verona⟧</span>'
             '<a href="%s">Privacy policy</a></div></footer>'
             % (attr(f["address"][2]), esc(f["address"][1]), attr(f["email"]), esc(f["email"]),
-               rel(here, "centro"), rel(here, "centro"), rel(here, "pubblicazioni"), rel(here, "centro"),
+               rel(here, "") + "#presentazione", rel(here, ""), rel(here, "pubblicazioni"), rel(here, ""),
                research, "".join(pe), social, year, rel(here, "privacy-policy")))
 
 
@@ -1223,6 +1174,11 @@ def build_language(lang, urls):
             page["title"] = titles.get(page["id"], page["title"])
     root = os.path.join(OUT, "en") if lang == "en" else OUT
     for page in PAGES + SYNTH:
+        if page.get("kind") == "centro":
+            write(os.path.join(root, page["slug"], "index.html"),
+                  '<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=../">'
+                  '<link rel="canonical" href="%s/%s"><title>APRESO</title>' % (SITE["base_url"], "en/" if lang == "en" else ""))
+            continue
         html_text = localize(layout(page, render_page(page)))
         target = os.path.join(root, page["slug"], "index.html") if page["slug"] else os.path.join(root, "index.html")
         write(target, html_text)
