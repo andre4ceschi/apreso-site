@@ -80,6 +80,7 @@
       len = Math.ceil(len) + 2;
       el.style.strokeDasharray = len + " " + len;
       el.style.strokeDashoffset = len;
+      el.style.setProperty("--len", len + "px");
     });
     svg.classList.add("pre");
   }
@@ -88,11 +89,14 @@
     prepare(svg);
     svg.classList.remove("reset");
     requestAnimationFrame(function () { requestAnimationFrame(function () { svg.classList.add("on"); }); });
+    clearTimeout(svg.__live);
+    svg.__live = setTimeout(function () { if (svg.classList.contains("on")) svg.classList.add("live"); }, 2900);
   }
   function undraw(svg) {
     if (!svg || reduce || !svg.__ready) return;
+    clearTimeout(svg.__live);
     svg.classList.add("reset");
-    svg.classList.remove("on");
+    svg.classList.remove("on", "live");
   }
 
   /* tavola nell'intestazione delle pagine di area */
@@ -415,7 +419,7 @@
       var n = Math.max(34, Math.min(120, Math.round(W * H / 9500)));
       nodes = [];
       for (var i = 0; i < n; i++) {
-        nodes.push({ x: rnd(10, W - 10), y: rnd(10, H - 10), vx: rnd(-.16, .16), vy: rnd(-.16, .16), r: rnd(2.1, 3.6), red: Math.random() < .12 });
+        nodes.push({ x: rnd(10, W - 10), y: rnd(10, H - 10), vx: rnd(-.38, .38), vy: rnd(-.38, .38), r: rnd(2.1, 3.6), red: Math.random() < .12 });
       }
       if (!lens.x) { lens.x = W * .55; lens.y = H * .5; }
       if (reduce) frame(performance.now());
@@ -426,7 +430,7 @@
       var D = Math.max(90, Math.min(140, Math.min(W, H) * .2));
       var tx, ty;
       if (mouse) { tx = mouse.x; ty = mouse.y; }
-      else { tx = W * (.52 + .3 * Math.sin(t * .00021)); ty = H * (.5 + .28 * Math.sin(t * .00029 + 1.2)); }
+      else { tx = W * (.52 + .3 * Math.sin(t * .00047)); ty = H * (.5 + .28 * Math.sin(t * .00063 + 1.2)); }
       if (reduce) { tx = W * .55; ty = H * .5; lens.x = tx; lens.y = ty; }
       lens.x += (tx - lens.x) * .07; lens.y += (ty - lens.y) * .07;
       ctx.clearRect(0, 0, W, H);
