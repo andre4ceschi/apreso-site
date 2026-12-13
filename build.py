@@ -271,8 +271,7 @@ def render_articoli(cfg, here):
     years = {}
     for r in rows:
         years.setdefault(r[1], []).append(r)
-    out = ['<section class="pubs"><h2>Prodotti di ricerca</h2>',
-           '<p class="note">%d contributi pubblicati o presentati tra il %s e il %s.</p>' % (len(rows), min(years), max(years))]
+    out = ['<section class="pubs"><h2>Prodotti di ricerca</h2>']
     for y in sorted(years, reverse=True):
         items = []
         for d, yy, text, doi in years[y]:
@@ -349,7 +348,7 @@ def render_moduli(cfg, here):
     groups = {}
     for title, dom, abstract in rows:
         groups.setdefault(dom, []).append((title, abstract))
-    out = ['<p class="note">%d moduli, raggruppati per ambito.</p>' % len(rows)]
+    out = []
     for dom in sorted(groups):
         out.append('<h3 class="group">%s</h3><div class="items">' % esc(dom))
         for title, abstract in groups[dom]:
@@ -657,9 +656,9 @@ def render_home(page, here="", variant=None):
         for i, slug in enumerate(HOME_ORDER):
             pg = BY_SLUG[slug]
             themes = "".join('<li><a href="%s">%s</a></li>' % (rel(here, c["slug"]), esc(c["title"])) for c in area_children(slug))
-            rows.append('<article class="area-row"><div class="ar-head"><h3><a href="%s">%s</a></h3><p class="step-fact">%s</p></div>'
-                        '<div class="ar-body"><p>%s</p>%s<a class="more" href="%s">Entra nell\'area</a></div></article>'
-                        % (rel(here, slug), esc(pg["title"]), esc(area_fact(slug)), esc(lead_text(pg)),
+            rows.append('<article class="area-row"><div class="ar-head"><h3><a href="%s">%s</a></h3></div>'
+                        '<div class="ar-body"><p>%s</p>%s<a class="more" href="%s">Pagina dell\'area</a></div></article>'
+                        % (rel(here, slug), esc(pg["title"]), esc(lead_text(pg)),
                            ('<ul class="step-themes">%s</ul>' % themes) if themes else "", rel(here, slug)))
         areas_html = '<section class="areas wrap" id="aree"><h2 class="sec-title">Aree di ricerca e attività</h2><div class="area-list">%s</div></section>' % "".join(rows)
     else:
@@ -689,11 +688,6 @@ def render_home(page, here="", variant=None):
         hero_html(variant, here, ra),
         '<section class="about wrap"><p class="about-text">%s</p></section>' % inline(intro[1], here),
         areas_html,
-        '<section class="questions"><div class="wrap q-wrap">'
-        '<p class="q-kicker">Le domande da cui partono le collaborazioni con aziende, enti pubblici e terzo settore</p>'
-        '<ul class="q-list" aria-live="polite">%s</ul>'
-        '<a class="q-link" href="%s">Ricerca applicata in collaborazione</a></div></section>'
-        % (qhtml, rel(here, ra["slug"])),
         '<section class="recent wrap"><div class="recent-col"><h2 class="sec-title">Pubblicazioni recenti</h2><ol class="rlist">%s</ol></div>'
         '<div class="recent-col"><h2 class="sec-title">Eventi</h2><ol class="rlist">%s</ol><a class="more" href="%s">Tutti gli eventi</a></div></section>'
         % ("".join(pubs), "".join(ev), rel(here, ev_page["slug"])),
@@ -701,7 +695,7 @@ def render_home(page, here="", variant=None):
     ]
     if embed:
         body.append('<section class="news"><div class="wrap news-wrap"><div><h2>Newsletter</h2>'
-                    '<p>Eventi, progetti e pubblicazioni del Centro, qualche volta l\'anno.</p></div>%s</div></section>'
+                    '<p>Notizie su eventi, progetti e pubblicazioni del Centro.</p></div>%s</div></section>'
                     % render_embed(embed[1]))
     return "\n".join(body)
 
@@ -711,8 +705,7 @@ def hero_html(variant, here, ra):
     title = '<h1><span class="h1-name">Centro di Ricerca APRESO</span><span class="h1-sub">Applied Research in Society and Organizations</span></h1>'
     lead = ('<p class="hero-lead">Centro di Ricerca e Innovazione dedicato al lavoro, alle organizzazioni e alle trasformazioni '
             'che le nuove tecnologie introducono nei contesti professionali.</p>')
-    links = '<p class="hero-links"><a href="#aree">Le aree di ricerca</a><a href="%s">Lavorare con il Centro</a></p>' % rel(here, ra["slug"])
-    text = '<div class="hero-text">%s%s%s%s</div>' % (kicker, title, lead, links)
+    text = '<div class="hero-text">%s%s%s</div>' % (kicker, title, lead)
     if variant == "sequenza":
         figs, nav = [], []
         for i, sl in enumerate(HOME_ORDER):
@@ -758,9 +751,6 @@ def render_page(page):
     aside = ""
     if kind == "sub" and page.get("parent"):
         aside = siblings(page)
-    elif kind == "area" and here in AREA_FIG:
-        aside = ('<aside class="siblings area-aside"><p class="area-fact">%s</p><p class="area-cap">%s</p></aside>'
-                 % (esc(area_fact(here)), esc(CAPTIONS.get(here, ""))))
     parts = ['<div class="wrap">', head,
              '<div class="page-body%s"><div class="content">%s</div>%s</div>' % (" with-aside" if aside else "", content, aside),
              "</div>"]
