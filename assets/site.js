@@ -219,7 +219,7 @@
           a.fx += Math.sin(t * 0.00042 + a.ph) * 0.018 * S;
           a.fy += Math.cos(t * 0.00037 + a.ph * 1.3) * 0.018 * S;
         }
-        var pad = mini ? 14 : 26, padB = mini ? 16 : 70;
+        var pad = mini ? 14 : 26, padB = mini ? 16 : 24;
         if (a.x < pad) a.fx += (pad - a.x) * 0.05;
         if (a.x > W - pad) a.fx -= (a.x - W + pad) * 0.05;
         if (a.y < pad) a.fy += (pad - a.y) * 0.05;
